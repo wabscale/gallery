@@ -328,7 +328,7 @@ class JobRun(db.Model):
         db.Index('idx_jobrun_status_created', 'status', 'created_at'),
     )
 
-    KINDS = ('email', 'image', 'zip', 'maintenance')
+    KINDS = ('email', 'image', 'zip', 'import', 'maintenance')
     ACTIVE = ('queued', 'scheduled', 'running', 'retrying')
 
     id = db.Column(db.Integer, primary_key=True)
@@ -365,6 +365,8 @@ class MailAccount(db.Model):
     last_error = db.Column(db.Text, nullable=True)
     last_error_at = db.Column(db.DateTime, nullable=True)
     sent_count = db.Column(db.Integer, default=0, nullable=False)
+    # Space-separated OAuth scopes Google granted (Drive imports need drive.readonly).
+    scopes = db.Column(db.Text, nullable=True)
 
 
 class SchemaMigration(db.Model):

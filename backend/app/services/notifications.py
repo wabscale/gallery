@@ -251,6 +251,22 @@ def domain_added(org, domain):
     })
 
 
+def drive_import_finished(admin, gallery, imported, already, other, failed):
+    """The person who started a Google Drive import hears how it went."""
+    org = gallery.organization
+    details = [('Imported', str(imported))]
+    details += [(label, str(n)) for label, n in (('Already in the gallery', already), ('Not photos (skipped)', other),
+                                                 ('Could not import', len(failed))) if n]
+    send_email(admin.email, {
+        'subject': f'{gallery.name}: {imported} photos imported from Google Drive', 'eyebrow': 'Google Drive import',
+        'heading': 'Import finished' if not failed else 'Import finished with some problems',
+        'paragraphs': [f'Photos from Google Drive were added to "{gallery.name}".'],
+        'quote': '\n'.join(f'{name}: {reason}' for name, reason in failed[:10]) or None,
+        'details': details,
+        'button': {'label': 'Open gallery', 'url': admin_link(org, f'/galleries/{gallery.id}')},
+    }, org)
+
+
 def job_failed(run):
     """A background job gave up after its retries (email failures excluded to avoid loops)."""
     if run.kind == 'email':

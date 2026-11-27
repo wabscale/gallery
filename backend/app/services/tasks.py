@@ -20,7 +20,7 @@ from rq.job import Job
 from app.models import db, JobRun
 
 # Worker priority order: user-facing email first, then uploads, then ZIPs.
-QUEUES = ('emails', 'images', 'zips', 'maintenance')
+QUEUES = ('emails', 'images', 'imports', 'zips', 'maintenance')
 _memory_kv = {}
 _worker_app = None
 

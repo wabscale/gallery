@@ -79,7 +79,7 @@ def _retry(run):
 
 
 def _queue_for(run):
-    return {'email': 'emails', 'image': 'images', 'zip': 'zips', 'maintenance': 'maintenance'}[run.kind]
+    return {'email': 'emails', 'image': 'images', 'import': 'imports', 'zip': 'zips', 'maintenance': 'maintenance'}[run.kind]
 
 
 # -- organization activity ---------------------------------------------------

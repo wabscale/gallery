@@ -25,7 +25,8 @@ GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token'
 GOOGLE_REVOKE_URL = 'https://oauth2.googleapis.com/revoke'
 GOOGLE_USERINFO_URL = 'https://openidconnect.googleapis.com/v1/userinfo'
 GMAIL_SEND_URL = 'https://gmail.googleapis.com/gmail/v1/users/me/messages/send'
-GOOGLE_SCOPES = 'openid email profile https://www.googleapis.com/auth/gmail.send'
+DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.readonly'
+GOOGLE_SCOPES = f'openid email profile https://www.googleapis.com/auth/gmail.send {DRIVE_SCOPE}'
 
 
 class MailNotConfigured(RuntimeError):
@@ -99,6 +100,7 @@ def save_google_account(tokens, profile, admin_id):
         access_token_encrypted=encrypt(tokens['access_token']),
         access_token_expires_at=datetime.utcnow() + timedelta(seconds=int(tokens.get('expires_in', 3600)) - 60),
         connected_by_id=admin_id,
+        scopes=tokens.get('scope'),
     )
     db.session.add(account)
     db.session.commit()
@@ -134,6 +136,20 @@ def _access_token(account, force_refresh=False):
     account.access_token_expires_at = datetime.utcnow() + timedelta(seconds=int(tokens.get('expires_in', 3600)) - 60)
     db.session.commit()
     return tokens['access_token']
+
+
+def drive_enabled(account=None):
+    """Whether the connected Google account granted Drive read access."""
+    account = account or MailAccount.query.first()
+    return bool(account and google_configured() and DRIVE_SCOPE in (account.scopes or '').split())
+
+
+def google_access_token(force_refresh=False):
+    """Access token of the connected Google account (refreshed when expired)."""
+    account = MailAccount.query.first()
+    if account is None:
+        raise MailNotConfigured('No Google account is connected. A super admin connects one under Platform > System.')
+    return _access_token(account, force_refresh)
 
 
 def _gmail_send(account, message):

@@ -37,6 +37,7 @@ def email_status():
         'google_configured': mt.google_configured(),
         'redirect_uri': mt.google_redirect_uri(),
         'account': _account_payload(MailAccount.query.first()),
+        'drive_enabled': mt.drive_enabled(),
         'smtp_configured': mt.smtp_configured(),
         'smtp_host': current_app.config['SMTP_HOST'] or None,
     }), 200

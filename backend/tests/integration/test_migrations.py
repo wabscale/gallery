@@ -67,5 +67,5 @@ def test_legacy_database_is_upgraded(tmp_path, monkeypatch):
             indexes = {ix['name']: ix for ix in inspect(db.engine).get_indexes('galleries')}
             assert indexes['uq_gallery_org_slug']['unique']
             assert not indexes['ix_galleries_slug']['unique']
-            assert SchemaMigration.query.count() == 9
+            assert SchemaMigration.query.count() == 10
             db.session.remove()

@@ -241,6 +241,10 @@ def seed_memberships():
     db.session.commit()
 
 
+def add_mail_account_scopes():
+    _add_columns('mail_accounts', {'scopes': 'TEXT NULL'})
+
+
 # Append only. Ids are stored in schema_migrations, so never rename one.
 # Steps must not query models through the ORM for tables that a *later* step
 # alters: the model already has the new columns, the database doesn't yet.
@@ -254,6 +258,7 @@ MIGRATIONS = [
     ('0007_gallery_proofing', add_proofing_columns),
     ('0008_two_factor_notifications_jobs', add_security_and_jobs_columns),
     ('0009_organization_memberships', seed_memberships),
+    ('0010_google_account_scopes', add_mail_account_scopes),
 ]
 
 

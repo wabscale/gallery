@@ -10,7 +10,10 @@ from app.models import db, Gallery, GalleryCredit, GalleryAccessLog, JobRun, Org
 from app.services.gallery_access import (
     apply_image_sort, serialize_credits, set_credits, gallery_dir, share_url, public_url,
 )
+from app.services import google_drive
 from app.services.audit_logger import log_action
+from app.services.tasks import enqueue
+from app.jobs.import_jobs import import_drive_folder
 from app.services.org_settings import THEMES, clean_settings, resolve_settings
 from app.services.tenancy import admin_org, org_gallery_or_404
 from app.utils.decorators import admin_required, audit_log
@@ -255,6 +258,72 @@ def move_gallery(id):
                organization_id=target.id)
     cache.clear()
     return jsonify({**_summary(gallery), 'organization': {'id': target.id, 'name': target.name}}), 200
+
+
+# -- Google Drive imports ---------------------------------------------------
+
+def _drive_folder(url):
+    """(folder metadata with resource key, image files, skipped count) or raises DriveError."""
+    folder_id, resource_key = google_drive.parse_folder_link(url)
+    meta = google_drive.folder_info(folder_id, resource_key)
+    files, other = google_drive.list_images(folder_id, resource_key)
+    return {**meta, 'resource_key': resource_key}, files, other
+
+
+def _start_import(gallery, folder):
+    return enqueue('imports', import_drive_folder, gallery.id, folder['id'], folder.get('resource_key'), current_user.id,
+                   kind='import', title=f"Import \"{folder['name']}\" from Google Drive",
+                   org_id=gallery.organization_id, gallery_id=gallery.id, meta={'folder': folder['name']})
+
+
+@bp.route('/drive-preview', methods=['POST'])
+@admin_required
+def drive_preview():
+    """Folder title and photo count, so the admin can confirm before importing."""
+    try:
+        folder, files, other = _drive_folder((request.get_json() or {}).get('url'))
+    except google_drive.DriveError as e:
+        return jsonify({'error': str(e)}), e.status
+    return jsonify({'name': folder['name'], 'photo_count': len(files), 'other_count': other,
+                    'total_bytes': sum(int(f.get('size') or 0) for f in files),
+                    'samples': [f['name'] for f in files[:5]]}), 200
+
+
+@bp.route('/import-drive', methods=['POST'])
+@admin_required
+@audit_log('import_drive', 'gallery')
+def create_from_drive():
+    """New gallery named after the Drive folder, filled in the background."""
+    data = request.get_json() or {}
+    try:
+        folder, files, _ = _drive_folder(data.get('url'))
+    except google_drive.DriveError as e:
+        return jsonify({'error': str(e)}), e.status
+    if not files:
+        return jsonify({'error': 'That folder has no photos (JPEG, PNG, GIF or WebP)'}), 400
+    org = admin_org()
+    name = (data.get('name') or folder['name']).strip()[:200]
+    gallery = Gallery(name=name, slug=_free_slug(org.id, slugify(name) or 'gallery'), organization_id=org.id,
+                      owner_id=current_user.id, is_public=bool(data.get('is_public', False)))
+    set_credits(gallery, [{'role': GalleryCredit.DEFAULT_ROLE}])
+    db.session.add(gallery)
+    db.session.commit()
+    run = _start_import(gallery, folder)
+    return jsonify({'id': gallery.id, 'name': gallery.name, 'slug': gallery.slug, 'job_id': run.id,
+                    'photo_count': len(files)}), 201
+
+
+@bp.route('/<int:id>/import-drive', methods=['POST'])
+@admin_required
+@audit_log('import_drive', 'gallery')
+def import_into_gallery(id):
+    gallery = org_gallery_or_404(id)
+    try:
+        folder, files, _ = _drive_folder((request.get_json() or {}).get('url'))
+    except google_drive.DriveError as e:
+        return jsonify({'error': str(e)}), e.status
+    run = _start_import(gallery, folder)
+    return jsonify({'job_id': run.id, 'photo_count': len(files), 'folder': folder['name']}), 202
 
 
 @bp.route('/<int:id>/clear-cache', methods=['POST'])

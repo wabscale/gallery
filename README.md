@@ -11,7 +11,7 @@ A modern photo gallery web application with Flask backend, React frontend, and D
 - ZIP downloads of entire galleries
 - Admin panel for gallery and image management
 - Multiple organizations, each with its own domain, branding, landing page, team and analytics
-- Five public site themes with distinct gallery layouts
+- Eight public site themes (three light, five dark) with distinct gallery layouts and live hover previews
 - Configurable landing banner built from gallery covers, plus portfolio sections and a contact form
 - Client proofing: private share links where clients pick and submit their favorites
 - Super admin platform for creating, monitoring and managing organizations
@@ -23,12 +23,13 @@ A modern photo gallery web application with Flask backend, React frontend, and D
 
 ## Screenshots
 
-The demo below is seeded with five organizations, one per theme, using public domain (CC0) flower
+The demo below is seeded with one organization per theme, using public domain (CC0) flower
 photographs from [Wikimedia Commons](https://commons.wikimedia.org/).
 
 ## Site themes
 
-Each organization picks one of five looks for its public site, and any gallery can override it.
+Each organization picks one of eight looks for its public site (three light, five dark), and any gallery can
+override it. Notification emails follow the same theme.
 
 ### Neon
 
@@ -69,6 +70,38 @@ Warm paper tones and an elegant serif, with photos hung as matted prints. Galler
 | Landing page | Gallery |
 |---|---|
 | ![Atelier landing page](docs/screenshots/theme-atelier-landing.jpg) | ![Atelier gallery](docs/screenshots/theme-atelier-gallery.jpg) |
+
+### Noir (dark)
+
+Monochrome and moody: ivory serif headlines on near-black. Galleries use the **masonry** layout.
+
+| Landing page | Gallery |
+|---|---|
+| ![Noir (dark) landing page](docs/screenshots/theme-noir-landing.jpg) | ![Noir (dark) gallery](docs/screenshots/theme-noir-gallery.jpg) |
+
+### Midnight (dark)
+
+Deep navy with a periwinkle accent, crisp modern type and rounded tiles. Galleries use the **uniform grid** layout.
+
+| Landing page | Gallery |
+|---|---|
+| ![Midnight (dark) landing page](docs/screenshots/theme-midnight-landing.jpg) | ![Midnight (dark) gallery](docs/screenshots/theme-midnight-gallery.jpg) |
+
+### Ember (dark)
+
+Candlelit browns, an ember-orange accent and the soft Fraunces serif. Galleries use the **framed prints, hung on a dark wall** layout.
+
+| Landing page | Gallery |
+|---|---|
+| ![Ember (dark) landing page](docs/screenshots/theme-ember-landing.jpg) | ![Ember (dark) gallery](docs/screenshots/theme-ember-gallery.jpg) |
+
+### Previewing themes
+
+In **Site & branding > Theme**, hovering a theme re-themes a live, scrollable preview of the
+organization's actual landing page next to the cards, using its own photos, accent color and content.
+Clicking a theme applies it.
+
+![Hovering a theme card previews it on the live site](docs/screenshots/admin-theme-hover-preview.jpg)
 
 ### A full landing page
 
@@ -233,11 +266,13 @@ into it, and makes every existing admin a super admin.
 
 ### Public site themes
 
-Organizations pick one of five looks, and any gallery can override it: **Neon** (uniform grid),
-**Editorial** (masonry), **Minimal** (tight square grid), **Cinema** (justified rows) and
-**Atelier** (matted prints). The landing page has a configurable banner (slideshow, Ken Burns, split,
-mosaic) built from gallery cover photos, plus optional featured, about, services, testimonials and
-contact sections. Contact form submissions land in the admin *Inquiries* inbox.
+Organizations pick one of eight looks, and any gallery can override it: **Neon** (uniform grid),
+**Editorial** (masonry), **Minimal** (tight square grid), **Cinema** (justified rows), **Atelier**
+(matted prints), and the dark **Noir** (masonry), **Midnight** (uniform grid) and **Ember** (matted
+prints on a dark wall). Hovering a theme in the admin previews it live on the organization's site. The landing page has a
+configurable banner (slideshow, Ken Burns, split, mosaic) built from gallery cover photos, plus optional
+featured, about, services, testimonials and contact sections. Contact form submissions land in the admin
+*Inquiries* inbox.
 
 ### Client proofing
 

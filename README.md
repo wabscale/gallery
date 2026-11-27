@@ -15,6 +15,9 @@ A modern photo gallery web application with Flask backend, React frontend, and D
 - Configurable landing banner built from gallery covers, plus portfolio sections and a contact form
 - Client proofing: private share links where clients pick and submit their favorites
 - Super admin platform for creating, monitoring and managing organizations
+- Two-factor authentication for every admin, resettable by super admins
+- Themed email notifications sent through a connected Gmail account
+- Background worker for image processing, ZIP archives and email, with live activity views
 - Responsive Material UI design
 - Production-ready deployment with Traefik and Let's Encrypt
 
@@ -191,6 +194,7 @@ Using the `justfile`:
 - `just stop` - Stop all containers
 - `just logs` - Follow all logs
 - `just logs-backend` - Follow backend logs
+- `just logs-worker` - Follow background worker logs
 - `just logs-frontend` - Follow frontend logs
 - `just test` - Run backend tests
 - `just create-admin <username> <email> <password>` - Create a super admin account
@@ -241,6 +245,57 @@ A gallery can be shared privately with a client through a share link (no passwor
 proofing mode, ideally with a watermark. The client hearts the photos they want, adds notes and submits
 the selection; the photographer reviews each client's picks in the gallery's *Proofing* tab and can copy
 the filenames for their editing software. A selection limit can be set per gallery.
+
+## Two-factor authentication
+
+Every admin account uses an authenticator app (TOTP). Accounts without it are walked through setup at
+their next sign-in: scan a QR code, confirm a code, then save ten single-use recovery codes. After
+upgrading, everyone signs in once more and sets it up.
+
+- Codes can't be replayed, and five wrong codes stop the sign-in and email the account owner.
+- Admins manage their recovery codes, password and notification settings under *Account* (click your
+  name in the sidebar).
+- A super admin can reset someone's two-factor from *All users* or an organization's *Members* tab.
+  That signs the user out everywhere and they enroll again at next sign-in.
+
+## Email notifications
+
+A super admin connects a Google account under **Platform > System**; notifications are sent from it
+through the Gmail API (send-only permission). One-time setup in Google Cloud Console:
+
+1. Enable the **Gmail API** for a project.
+2. Create an **OAuth client ID** of type *Web application*.
+3. Add `<PUBLIC_BASE_URL>/api/platform/email/google/callback` as an authorized redirect URI (the System
+   page shows the exact value).
+4. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `.env` and restart.
+
+`SMTP_*` settings are an optional fallback used only while no Google account is connected. Emails use
+the organization's site theme and accent color.
+
+| Email | Sent to |
+|---|---|
+| Two-factor turned on or reset, recovery code used, too many wrong codes | The account owner (always) |
+| Password changed, welcome on account creation, role or access changed | The account owner (always) |
+| New inquiry (reply goes to the sender) | Organization members with *New inquiries* on |
+| Client submitted a proofing selection | The gallery owner and members with *Client selections* on |
+| Known visitor downloaded a gallery | Members with *Gallery downloads* on (off by default) |
+| Storage at 80% and 100% of quota | Members with *Storage warnings* on |
+| Organization suspended or reactivated, domain added | Members with *Organization changes* on |
+| Background job failed after its retries | Super admins with *Background failures* on |
+| Inquiry auto-reply, proofing selection receipt | The visitor (toggle under *Site & branding > Portfolio*) |
+
+## Background worker
+
+The `worker` service runs [python-rq](https://python-rq.org) on the existing Redis. It sends email,
+renders thumbnails and watermarked copies after uploads, and builds gallery ZIPs. Archives are rebuilt
+shortly after a gallery changes, so most downloads start instantly.
+
+- **Activity** (organization) shows that organization's jobs live, with progress, errors and retry.
+- **Platform > System** shows workers, queue depth, email delivery status and every job.
+- The gallery editor shows processing progress after an upload.
+
+If the worker is down, uploads still work: images are rendered on first view, and email and ZIP jobs
+wait in the queue. Follow it with `just logs-worker`.
 
 ## Project Structure
 

@@ -60,6 +60,14 @@ def _startup(app):
     from app.services.traefik_sync import sync_traefik_domains
     sync_traefik_domains()
 
+    # Gunicorn preloads the app and forks workers from this process. Close
+    # the connections opened above so no two workers share a MariaDB socket
+    # (shared sockets interleave replies and corrupt query results).
+    # (SQLite has no server sockets, and disposing would drop in-memory test DBs.)
+    db.session.remove()
+    if db.engine.dialect.name != 'sqlite':
+        db.engine.dispose()
+
 
 def _register_blueprints(app):
     from app.api import (

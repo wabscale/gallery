@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Box, IconButton, Tooltip, Menu, MenuItem, ListItemIcon, ListItemText, Divider } from '@mui/material';
 import { OpenInNew, ContentCopy, DeleteOutline, Edit, MoreVert } from '@mui/icons-material';
+import { galleryPublicUrl } from './links';
 
 const stop = (handler) => (e) => {
   e.stopPropagation();
@@ -13,7 +14,7 @@ const InlineActions = ({ gallery, onCopy, onDelete }) => (
       <IconButton
         size="small"
         component="a"
-        href={`/gallery/${gallery.slug}`}
+        href={galleryPublicUrl(gallery)}
         target="_blank"
         rel="noopener noreferrer"
         onClick={(e) => e.stopPropagation()}
@@ -64,7 +65,7 @@ const MenuActions = ({ gallery, onEdit, onCopy, onDelete }) => {
           <ListItemIcon><Edit fontSize="small" /></ListItemIcon>
           <ListItemText>Edit</ListItemText>
         </MenuItem>
-        <MenuItem component="a" href={`/gallery/${gallery.slug}`} target="_blank" rel="noopener noreferrer"
+        <MenuItem component="a" href={galleryPublicUrl(gallery)} target="_blank" rel="noopener noreferrer"
           onClick={() => setAnchor(null)}>
           <ListItemIcon><OpenInNew fontSize="small" /></ListItemIcon>
           <ListItemText>Open public page</ListItemText>

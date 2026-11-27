@@ -1,6 +1,6 @@
 import { Box, Chip } from '@mui/material';
 import { alpha } from '@mui/material/styles';
-import { Lock, AlternateEmail, Download, BrandingWatermark, PhotoLibrary } from '@mui/icons-material';
+import { Lock, AlternateEmail, Download, BrandingWatermark, PhotoLibrary, Favorite, Star } from '@mui/icons-material';
 import { IconBadge } from '../common/DataList';
 
 export const coverUrl = (gallery, size = 'small') => (
@@ -42,6 +42,8 @@ export const VisibilityChip = ({ isPublic, overlay }) => (
 // Feature flags are only shown when enabled so a row stays quiet by default.
 export const FeatureBadges = ({ gallery }) => {
   const badges = [
+    gallery.is_featured && { key: 'ft', icon: <Star />, title: 'Featured on the landing page', color: 'secondary' },
+    gallery.proofing_enabled && { key: 'pf', icon: <Favorite />, title: 'Client proofing enabled', color: 'secondary' },
     gallery.has_password && { key: 'pw', icon: <Lock />, title: 'Password protected', color: 'secondary' },
     gallery.collect_emails && { key: 'em', icon: <AlternateEmail />, title: 'Collects visitor emails', color: 'primary' },
     gallery.allow_download && { key: 'dl', icon: <Download />, title: 'Downloads allowed', color: 'primary' },

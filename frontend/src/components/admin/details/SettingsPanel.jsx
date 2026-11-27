@@ -1,9 +1,11 @@
-import { useState, memo } from 'react';
-import { Box, Grid, TextField, MenuItem, InputAdornment, IconButton, Tooltip, Button } from '@mui/material';
+import { useState, useEffect, memo } from 'react';
+import { Box, Grid, TextField, MenuItem, InputAdornment, IconButton, Tooltip, Button, Autocomplete } from '@mui/material';
 import {
   Edit, Groups, Tune, Shield, Download, Build, ContentCopy, Public, AlternateEmail,
-  PhotoSizeSelectLarge, Gradient, AutoStories, BlurOn, CleaningServices, Refresh, Insights, ArrowForward
+  PhotoSizeSelectLarge, Gradient, AutoStories, BlurOn, CleaningServices, Refresh, Insights, ArrowForward,
+  Style, Star, LockOpen,
 } from '@mui/icons-material';
+import { SITE_THEMES } from '../../../site/themes';
 import { galleriesAPI } from '../../../services/api';
 import CreditsEditor from './CreditsEditor';
 import { RegenerateThumbnailsDialog } from './BatchJobDialog';
@@ -71,6 +73,65 @@ const GeneralCard = ({ gallery, onChange, onCopyLink }) => (
           htmlInput: { style: { fontFamily: 'monospace' } },
         }}
       />
+    </Box>
+  </SectionCard>
+);
+
+const useCategories = () => {
+  const [categories, setCategories] = useState([]);
+  useEffect(() => {
+    galleriesAPI.listAll().then((response) => {
+      const names = response.data.map((g) => g.category).filter(Boolean);
+      setCategories([...new Set(names)].sort((a, b) => a.localeCompare(b)));
+    });
+  }, []);
+  return categories;
+};
+
+// Free text with suggestions from the organization's other galleries;
+// saved on selection or blur so typing doesn't autosave every keystroke.
+const CategoryField = ({ value, onChange }) => {
+  const categories = useCategories();
+  const [input, setInput] = useState(value || '');
+  useEffect(() => setInput(value || ''), [value]);
+  const commit = (v) => {
+    const next = (v || '').trim();
+    if (next !== (value || '')) onChange(next || null);
+  };
+  return (
+    <Autocomplete
+      freeSolo
+      options={categories}
+      inputValue={input}
+      onInputChange={(_, v) => setInput(v)}
+      onChange={(_, v) => commit(v)}
+      onBlur={() => commit(input)}
+      renderInput={(params) => (
+        <TextField {...params} label="Category" placeholder="e.g. Weddings, Portraits"
+          helperText="Visitors can filter the landing page by category" />
+      )}
+    />
+  );
+};
+
+const PresentationCard = ({ gallery, onChange }) => (
+  <SectionCard icon={<Style />} title="Presentation" subtitle="How this gallery is featured on the site">
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+      <CategoryField value={gallery.category} onChange={(v) => onChange('category', v)} />
+      <TextField select fullWidth label="Display theme" value={gallery.display_theme || ''}
+        onChange={(e) => onChange('display_theme', e.target.value || null)}
+        slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
+        helperText="Override the organization's look for this gallery only">
+        <MenuItem value="">Organization default</MenuItem>
+        {Object.values(SITE_THEMES).map((t) => <MenuItem key={t.id} value={t.id}>{t.label}</MenuItem>)}
+      </TextField>
+    </Box>
+    <Box sx={{ mt: 1 }}>
+      <SwitchRow icon={<Star />} label="Featured" description="Highlighted on the landing page and banner"
+        checked={gallery.is_featured} onChange={(v) => onChange('is_featured', v)} />
+      <SwitchRow icon={<LockOpen />} label="Show cover on lock screen"
+        description="Visitors see the cover photo while entering a password or email"
+        checked={gallery.lock_cover} onChange={(v) => onChange('lock_cover', v)} />
     </Box>
   </SectionCard>
 );
@@ -192,6 +253,7 @@ const SettingsPanel = memo(({ gallery, onChange, onCopyLink, onError, onToast, o
       <DisplayCard gallery={gallery} onChange={onChange} />
     </Grid>
     <Grid size={{ xs: 12, md: 5 }} sx={{ display: 'flex', flexDirection: 'column', gap: { xs: 2, sm: 2.5 } }}>
+      <PresentationCard gallery={gallery} onChange={onChange} />
       <AccessCard gallery={gallery} onChange={onChange} onOpenActivity={onOpenActivity} />
       <DeliveryCard gallery={gallery} onChange={onChange} />
       <MaintenanceCard gallery={gallery} onError={onError} onToast={onToast} />

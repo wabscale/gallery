@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { galleriesAPI, imagesAPI } from '../../../services/api';
+import { galleryPublicUrl } from '../galleries/links';
 
 const SAVE_DELAY = 800;
 
@@ -133,7 +134,7 @@ export const useGalleryEditor = (id) => {
   const imageActions = useImageActions(id, data.gallery, data.setGallery, { setError, setToast });
 
   const copyLink = useCallback(async () => {
-    await navigator.clipboard.writeText(`${window.location.origin}/gallery/${data.gallery.slug}`);
+    await navigator.clipboard.writeText(galleryPublicUrl(data.gallery));
     setToast('Link copied');
   }, [data.gallery]);
 

@@ -4,6 +4,7 @@ import { alpha } from '@mui/material/styles';
 import { ArrowBack, ContentCopy, OpenInNew, CloudDone, CloudOff } from '@mui/icons-material';
 import { ListShell } from '../common/DataList';
 import { formatDate } from '../common/format';
+import { galleryPublicUrl } from '../galleries/links';
 import { GalleryCover, VisibilityChip, FeatureBadges, coverUrl } from '../galleries/GalleryBadges';
 
 const SAVE_STATES = {
@@ -86,7 +87,7 @@ const HeaderActions = ({ gallery, onCopyLink }) => (
         <ContentCopy fontSize="small" />
       </IconButton>
     </Tooltip>
-    <Button variant="contained" startIcon={<OpenInNew />} href={`/gallery/${gallery.slug}`} target="_blank" rel="noopener noreferrer" sx={{ height: 40 }}>
+    <Button variant="contained" startIcon={<OpenInNew />} href={galleryPublicUrl(gallery)} target="_blank" rel="noopener noreferrer" sx={{ height: 40 }}>
       View
     </Button>
   </Box>

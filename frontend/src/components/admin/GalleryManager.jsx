@@ -1,10 +1,11 @@
 import { useState, useEffect, useMemo } from 'react';
-import { useNavigate } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { Container, Button, Alert, Snackbar } from '@mui/material';
 import { Add, PhotoLibrary, SearchOff } from '@mui/icons-material';
 import { galleriesAPI } from '../../services/api';
 import { ListShell, SkeletonRows, EmptyState, PageHeader } from './common/DataList';
 import { serverTime } from './common/format';
+import { galleryPublicUrl } from './galleries/links';
 import GalleryToolbar from './galleries/GalleryToolbar';
 import GalleryListView from './galleries/GalleryListView';
 import GalleryGridView from './galleries/GalleryGridView';
@@ -60,7 +61,7 @@ const useGalleryData = () => {
   };
 
   const copyLink = async (gallery) => {
-    await navigator.clipboard.writeText(`${window.location.origin}/gallery/${gallery.slug}`);
+    await navigator.clipboard.writeText(galleryPublicUrl(gallery));
     setToast('Link copied');
   };
 
@@ -78,7 +79,12 @@ const GalleryManager = () => {
     galleries, loading, error, setError, toast, setToast,
     deleteTarget, setDeleteTarget, create, remove, handlers,
   } = useGalleryData();
-  const [createOpen, setCreateOpen] = useState(false);
+  // The dashboard's "New gallery" shortcut links here with ?new=1
+  const [params, setParams] = useSearchParams();
+  const [createOpen, setCreateOpen] = useState(() => params.get('new') === '1');
+  useEffect(() => {
+    if (params.has('new')) setParams({}, { replace: true });
+  }, [params, setParams]);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('all');
   const [sort, setSort] = useState('newest');

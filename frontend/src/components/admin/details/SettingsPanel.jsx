@@ -8,6 +8,7 @@ import {
 import { SITE_THEMES } from '../../../site/themes';
 import { galleriesAPI } from '../../../services/api';
 import CreditsEditor from './CreditsEditor';
+import MoveGalleryCard from './MoveGalleryCard';
 import { RegenerateThumbnailsDialog } from './BatchJobDialog';
 import { SectionCard, SwitchRow, DebouncedTextField, FieldLabel, OptionTiles, SliderField } from './fields';
 
@@ -257,6 +258,7 @@ const SettingsPanel = memo(({ gallery, onChange, onCopyLink, onError, onToast, o
       <AccessCard gallery={gallery} onChange={onChange} onOpenActivity={onOpenActivity} />
       <DeliveryCard gallery={gallery} onChange={onChange} />
       <MaintenanceCard gallery={gallery} onError={onError} onToast={onToast} />
+      <MoveGalleryCard gallery={gallery} />
     </Grid>
   </Grid>
 ));

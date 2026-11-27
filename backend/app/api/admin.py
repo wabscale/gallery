@@ -1,6 +1,6 @@
 """Admin authentication and session context."""
 from datetime import datetime
-from flask import Blueprint, request, jsonify
+from flask import Blueprint, request, jsonify, session
 from flask_login import login_user, logout_user, current_user
 from app import bcrypt
 from app.models import db, Admin, Organization
@@ -45,6 +45,9 @@ def login():
             return jsonify({'error': 'This organization is suspended. Contact the site administrator.'}), 403
 
     login_user(admin, remember=True)
+    # Lasts PERMANENT_SESSION_LIFETIME (renewed on each request) rather than
+    # ending when the browser discards session cookies.
+    session.permanent = True
     admin.last_login_at = datetime.utcnow()
     db.session.commit()
 

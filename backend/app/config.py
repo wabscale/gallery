@@ -22,6 +22,12 @@ class Config:
     SESSION_COOKIE_SAMESITE = 'Lax'
     PERMANENT_SESSION_LIFETIME = timedelta(days=7)
 
+    SESSION_PROTECTION = 'basic'
+    REMEMBER_COOKIE_DURATION = timedelta(days=30)
+    REMEMBER_COOKIE_SECURE = SESSION_COOKIE_SECURE
+    REMEMBER_COOKIE_HTTPONLY = True
+    REMEMBER_COOKIE_SAMESITE = 'Lax'
+
     MAX_UPLOAD_SIZE = int(os.environ.get('MAX_UPLOAD_SIZE', 524288000))
     CHUNK_SIZE = int(os.environ.get('CHUNK_SIZE', 5242880))
     ALLOWED_EXTENSIONS = {'jpg', 'jpeg', 'png', 'gif', 'webp'}
@@ -79,6 +85,7 @@ class TestConfig(Config):
     WTF_CSRF_ENABLED = False
     CACHE_TYPE = 'SimpleCache'
     SESSION_COOKIE_SECURE = False
+    REMEMBER_COOKIE_SECURE = False
     PROXY_FIX_HOPS = 0
     _DATA_ROOT = os.environ.get('GALLERY_TEST_DATA', '/tmp/gallery-test-data')
     GALLERY_DATA_PATH = os.path.join(_DATA_ROOT, 'galleries')

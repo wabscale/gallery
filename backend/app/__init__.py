@@ -68,7 +68,10 @@ def create_app(config_name=None):
     CORS(app, origins=app.config['CORS_ORIGINS'], supports_credentials=True)
 
     login_manager.login_view = 'admin.login'
-    login_manager.session_protection = 'strong'
+    # 'basic', not 'strong': strong mode ties a login to the client IP and logs
+    # the user out whenever it changes, which mobile networks do constantly
+    # (carrier NAT, IPv6 address rotation, Wi-Fi to cellular handoffs).
+    login_manager.session_protection = app.config['SESSION_PROTECTION']
 
     @login_manager.user_loader
     def load_user(user_id):

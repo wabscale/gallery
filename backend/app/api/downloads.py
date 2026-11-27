@@ -1,26 +1,55 @@
 import os
 import secrets
-from flask import Blueprint, request, jsonify, send_file, current_app, session
+from flask import Blueprint, request, jsonify, send_file, current_app
 from flask_login import current_user
 from redis import Redis
-from app.models import db, Gallery, Image, GalleryAccessLog
+from app.models import db, Image, GalleryAccessLog
+from app.services.analytics import record_view
+from app.services.gallery_access import find_public_gallery, has_session_access
+from app.services.tenancy import can_manage_gallery
 from app.services.zip_generator import create_zip_task
 from app.services.audit_logger import log_action
 
 bp = Blueprint('downloads', __name__, url_prefix='/api')
 
 
+def _log_download(gallery, is_manager, task_id, image_count):
+    """Admins go to the audit log; visitors to analytics and, if known, the access log."""
+    if is_manager:
+        log_action(
+            organization_id=gallery.organization_id,
+            admin_id=current_user.id,
+            action='download_request',
+            resource_type='gallery',
+            resource_id=gallery.id,
+            details={'task_id': task_id, 'image_count': image_count},
+            ip_address=request.remote_addr
+        )
+        return
+
+    record_view(gallery.organization, 'download', gallery)
+    visitor_email = request.cookies.get(f'gallery_email_{gallery.id}')
+    if gallery.collect_emails and visitor_email:
+        db.session.add(GalleryAccessLog(
+            gallery_id=gallery.id,
+            email=visitor_email,
+            action='download_gallery',
+            ip_address=request.remote_addr
+        ))
+        db.session.commit()
+
+
 @bp.route('/galleries/<slug>/download', methods=['POST'])
 def request_zip_download(slug):
-    gallery = Gallery.query.filter_by(slug=slug).first()
+    gallery = find_public_gallery(slug)
     if not gallery:
         return jsonify({'error': 'Gallery not found'}), 404
 
-    if not gallery.is_public and not session.get(f'gallery_auth:{gallery.id}'):
-        if not current_user.is_authenticated:
-            return jsonify({'error': 'Authentication required'}), 401
+    is_manager = can_manage_gallery(gallery)
+    if not has_session_access(gallery):
+        return jsonify({'error': 'Authentication required'}), 401
 
-    if not gallery.allow_download and not current_user.is_authenticated:
+    if not gallery.allow_download and not is_manager:
         return jsonify({'error': 'Downloads not allowed for this gallery'}), 403
 
     images = gallery.images.filter_by(is_hidden=False).order_by(Image.order).all()
@@ -34,27 +63,7 @@ def request_zip_download(slug):
 
     create_zip_task(gallery, images, task_id, current_app.config['REDIS_URL'])
 
-    if current_user.is_authenticated:
-        log_action(
-            admin_id=current_user.id,
-            action='download_request',
-            resource_type='gallery',
-            resource_id=gallery.id,
-            details={'task_id': task_id, 'image_count': len(images)},
-            ip_address=request.remote_addr
-        )
-
-    if gallery.collect_emails and not current_user.is_authenticated:
-        visitor_email = request.cookies.get(f'gallery_email_{gallery.id}')
-        if visitor_email:
-            access_log = GalleryAccessLog(
-                gallery_id=gallery.id,
-                email=visitor_email,
-                action='download_gallery',
-                ip_address=request.remote_addr
-            )
-            db.session.add(access_log)
-            db.session.commit()
+    _log_download(gallery, is_manager, task_id, len(images))
 
     return jsonify({
         'task_id': task_id,

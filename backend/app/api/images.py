@@ -1,15 +1,18 @@
 import os
 import tempfile
 from datetime import datetime
-from flask import Blueprint, request, jsonify, send_file, current_app, session, after_this_request
+from flask import Blueprint, request, jsonify, send_file, current_app, after_this_request, abort
 from flask_login import current_user
 from werkzeug.utils import secure_filename
 from PIL import Image as PILImage
 from app import cache
+from sqlalchemy import func
 from app.models import db, Gallery, Image, GalleryAccessLog
 from app.utils.decorators import admin_required, audit_log
 from app.utils.helpers import generate_unique_filename, allowed_file
-from app.services.image_processor import generate_thumbnail, generate_all_thumbnails, apply_watermark
+from app.services.image_processor import generate_thumbnail, generate_all_thumbnails, apply_watermark, THUMBNAIL_SIZES
+from app.services.gallery_access import has_session_access
+from app.services.tenancy import admin_org, org_gallery_or_404, can_manage_gallery
 
 bp = Blueprint('images', __name__)
 
@@ -32,109 +35,53 @@ def _watermark_kwargs(gallery, position_override=None, is_thumbnail=False):
     )
 
 
-@bp.route('/api/admin/galleries/<int:gallery_id>/images', methods=['POST'])
-@admin_required
-@audit_log('upload', 'image')
-def upload_image(gallery_id):
-    gallery = Gallery.query.get_or_404(gallery_id)
+def _org_image_or_404(image_id):
+    image = Image.query.join(Gallery, Gallery.id == Image.gallery_id)\
+        .filter(Image.id == image_id, Gallery.organization_id == admin_org().id).first()
+    if image is None:
+        abort(404)
+    return image
 
-    if 'file' not in request.files:
-        return jsonify({'error': 'No file provided'}), 400
 
-    file = request.files['file']
-    if file.filename == '':
-        return jsonify({'error': 'No file selected'}), 400
+def _quota_error(gallery, incoming_bytes):
+    quota_mb = gallery.organization.storage_quota_mb
+    if not quota_mb:
+        return None
+    used = db.session.query(func.coalesce(func.sum(Image.file_size), 0))\
+        .join(Gallery, Gallery.id == Image.gallery_id)\
+        .filter(Gallery.organization_id == gallery.organization_id).scalar()
+    if used + incoming_bytes > quota_mb * 1024 * 1024:
+        return jsonify({'error': f'Storage quota of {quota_mb} MB reached for this organization'}), 413
+    return None
 
-    if not allowed_file(file.filename, current_app.config['ALLOWED_EXTENSIONS']):
-        return jsonify({'error': 'Invalid file type'}), 400
 
-    original_filename = secure_filename(file.filename)
+def _remove_derived_files(gallery_dir, image):
+    """Delete the original plus every cached thumbnail/watermark of an image."""
+    name, ext = os.path.splitext(image.filename)
+    paths = [image.file_path, os.path.join(gallery_dir, 'watermarked', image.filename)]
+    for size in THUMBNAIL_SIZES:
+        paths.append(os.path.join(gallery_dir, 'thumbnails', f"{name}_{size}{ext}"))
+        paths.append(os.path.join(gallery_dir, 'watermarked_thumbnails', f"{name}_{size}{ext}"))
+    for path in paths:
+        if os.path.exists(path):
+            os.remove(path)
 
-    gallery_dir = os.path.join(current_app.config['GALLERY_DATA_PATH'], str(gallery.id))
-    originals_dir = os.path.join(gallery_dir, 'originals')
-    thumbnails_dir = os.path.join(gallery_dir, 'thumbnails')
-    os.makedirs(originals_dir, exist_ok=True)
 
-    existing = Image.query.filter_by(gallery_id=gallery.id, original_filename=original_filename).first()
-
-    if existing:
-        if os.path.exists(existing.file_path):
-            os.remove(existing.file_path)
-        for size in ['small', 'medium', 'large']:
-            name, ext = os.path.splitext(existing.filename)
-            thumb_path = os.path.join(thumbnails_dir, f"{name}_{size}{ext}")
-            if os.path.exists(thumb_path):
-                os.remove(thumb_path)
-        watermarked_path = os.path.join(gallery_dir, 'watermarked', existing.filename)
-        if os.path.exists(watermarked_path):
-            os.remove(watermarked_path)
-        watermarked_thumbs_dir = os.path.join(gallery_dir, 'watermarked_thumbnails')
-        for wt_size in ['small', 'medium', 'large']:
-            name_wt, ext_wt = os.path.splitext(existing.filename)
-            wt_path = os.path.join(watermarked_thumbs_dir, f"{name_wt}_{wt_size}{ext_wt}")
-            if os.path.exists(wt_path):
-                os.remove(wt_path)
-
-        filename = existing.filename
-        file_path = os.path.join(originals_dir, filename)
-        file.save(file_path)
-
-        with PILImage.open(file_path) as img:
-            width, height = img.size
-
-        existing.file_size = os.path.getsize(file_path)
-        existing.width = width
-        existing.height = height
-        existing.file_path = file_path
-        existing.file_modified_at = datetime.utcfromtimestamp(os.path.getmtime(file_path))
-        existing.uploaded_at = datetime.utcnow()
-        existing.uploaded_by = current_user.id
-
-        db.session.commit()
-
-        generate_all_thumbnails(file_path, thumbnails_dir, gallery.thumbnail_quality)
-
-        return jsonify({
-            'id': existing.id,
-            'filename': existing.filename,
-            'original_filename': existing.original_filename,
-            'width': existing.width,
-            'height': existing.height,
-            'file_size': existing.file_size,
-            'message': 'Image replaced successfully'
-        }), 200
-
-    filename = generate_unique_filename(original_filename)
-    file_path = os.path.join(originals_dir, filename)
+def _save_and_measure(file, file_path):
     file.save(file_path)
-
     with PILImage.open(file_path) as img:
         width, height = img.size
+    return {
+        'file_path': file_path,
+        'file_size': os.path.getsize(file_path),
+        'width': width,
+        'height': height,
+        'file_modified_at': datetime.utcfromtimestamp(os.path.getmtime(file_path)),
+        'uploaded_by': current_user.id,
+    }
 
-    file_size = os.path.getsize(file_path)
-    file_mtime = datetime.utcfromtimestamp(os.path.getmtime(file_path))
 
-    max_order = db.session.query(db.func.max(Image.order)).filter_by(gallery_id=gallery.id).scalar() or 0
-
-    image = Image(
-        gallery_id=gallery.id,
-        filename=filename,
-        original_filename=original_filename,
-        file_size=file_size,
-        width=width,
-        height=height,
-        file_path=file_path,
-        file_modified_at=file_mtime,
-        order=max_order + 1,
-        uploaded_by=current_user.id
-    )
-
-    db.session.add(image)
-    db.session.commit()
-
-    for size in ['small', 'medium', 'large']:
-        generate_thumbnail(file_path, thumbnails_dir, size, gallery.thumbnail_quality)
-
+def _image_response(image, message, status):
     return jsonify({
         'id': image.id,
         'filename': image.filename,
@@ -142,30 +89,89 @@ def upload_image(gallery_id):
         'width': image.width,
         'height': image.height,
         'file_size': image.file_size,
-        'message': 'Image uploaded successfully'
-    }), 201
+        'message': message,
+    }), status
+
+
+def _upload_error(gallery):
+    if 'file' not in request.files:
+        return jsonify({'error': 'No file provided'}), 400
+    file = request.files['file']
+    if file.filename == '':
+        return jsonify({'error': 'No file selected'}), 400
+    if not allowed_file(file.filename, current_app.config['ALLOWED_EXTENSIONS']):
+        return jsonify({'error': 'Invalid file type'}), 400
+    return _quota_error(gallery, request.content_length or 0)
+
+
+@bp.route('/api/admin/galleries/<int:gallery_id>/images', methods=['POST'])
+@admin_required
+@audit_log('upload', 'image')
+def upload_image(gallery_id):
+    gallery = org_gallery_or_404(gallery_id)
+    error = _upload_error(gallery)
+    if error:
+        return error
+
+    file = request.files['file']
+    original_filename = secure_filename(file.filename)
+    gallery_dir = os.path.join(current_app.config['GALLERY_DATA_PATH'], str(gallery.id))
+    originals_dir = os.path.join(gallery_dir, 'originals')
+    thumbnails_dir = os.path.join(gallery_dir, 'thumbnails')
+    os.makedirs(originals_dir, exist_ok=True)
+
+    # Re-uploading a file with the same name replaces it in place.
+    image = Image.query.filter_by(gallery_id=gallery.id, original_filename=original_filename).first()
+    replaced = image is not None
+    if replaced:
+        _remove_derived_files(gallery_dir, image)
+    else:
+        max_order = db.session.query(db.func.max(Image.order)).filter_by(gallery_id=gallery.id).scalar() or 0
+        image = Image(gallery_id=gallery.id, filename=generate_unique_filename(original_filename),
+                      original_filename=original_filename, order=max_order + 1)
+        db.session.add(image)
+
+    for field, value in _save_and_measure(file, os.path.join(originals_dir, image.filename)).items():
+        setattr(image, field, value)
+    image.uploaded_at = datetime.utcnow()
+    db.session.commit()
+
+    generate_all_thumbnails(image.file_path, thumbnails_dir, gallery.thumbnail_quality)
+    if replaced:
+        return _image_response(image, 'Image replaced successfully', 200)
+    return _image_response(image, 'Image uploaded successfully', 201)
 
 
 @bp.route('/images/thumbnails/<int:gallery_id>/<int:image_id>', methods=['GET'])
 def serve_thumbnail(gallery_id, image_id):
-    size = request.args.get('size', 'medium')
-    if size not in ['small', 'medium', 'large']:
-        size = 'medium'
-
     image = Image.query.filter_by(id=image_id, gallery_id=gallery_id).first_or_404()
+    if not has_session_access(image.gallery):
+        return jsonify({'error': 'Authentication required'}), 401
+    return _send_thumbnail(image, request.args.get('size', 'medium'))
+
+
+@bp.route('/images/cover/<int:gallery_id>', methods=['GET'])
+def serve_cover(gallery_id):
+    """A gallery's cover, viewable on lock screens and banners without unlocking."""
+    gallery = Gallery.query.get_or_404(gallery_id)
+    if not gallery.cover_image_id or not (gallery.lock_cover or has_session_access(gallery)):
+        return jsonify({'error': 'Cover not available'}), 404
+    image = Image.query.filter_by(id=gallery.cover_image_id, gallery_id=gallery.id).first_or_404()
+    return _send_thumbnail(image, request.args.get('size', 'large'))
+
+
+def _send_thumbnail(image, size):
+    if size not in THUMBNAIL_SIZES:
+        size = 'medium'
     gallery = image.gallery
-
-    if not gallery.is_public and not session.get(f'gallery_auth:{gallery.id}'):
-        if not current_user.is_authenticated:
-            return jsonify({'error': 'Authentication required'}), 401
-
+    gallery_id = gallery.id
     thumbnails_dir = os.path.join(current_app.config['GALLERY_DATA_PATH'], str(gallery_id), 'thumbnails')
     thumbnail_path = generate_thumbnail(image.file_path, thumbnails_dir, size, gallery.thumbnail_quality)
 
     if not os.path.exists(thumbnail_path):
         return jsonify({'error': 'Thumbnail not found'}), 404
 
-    skip_watermark = request.args.get('raw') == 'true' and current_user.is_authenticated
+    skip_watermark = request.args.get('raw') == 'true' and can_manage_gallery(gallery)
     if gallery.watermark_enabled and not skip_watermark:
         watermarked_thumbs_dir = os.path.join(
             current_app.config['GALLERY_DATA_PATH'], str(gallery_id), 'watermarked_thumbnails')
@@ -187,17 +193,17 @@ def serve_thumbnail(gallery_id, image_id):
 def serve_full_image(gallery_id, image_id):
     image = Image.query.filter_by(id=image_id, gallery_id=gallery_id).first_or_404()
     gallery = image.gallery
+    is_manager = can_manage_gallery(gallery)
 
-    if not gallery.is_public and not session.get(f'gallery_auth:{gallery.id}'):
-        if not current_user.is_authenticated:
-            return jsonify({'error': 'Authentication required'}), 401
+    if not has_session_access(gallery):
+        return jsonify({'error': 'Authentication required'}), 401
 
-    if gallery.thumbnail_only and not current_user.is_authenticated:
+    if gallery.thumbnail_only and not is_manager:
         return jsonify({'error': 'Full resolution not available'}), 403
 
     file_path = image.file_path
 
-    skip_watermark = request.args.get('raw') == 'true' and current_user.is_authenticated
+    skip_watermark = request.args.get('raw') == 'true' and is_manager
     if gallery.watermark_enabled and not skip_watermark:
         watermarked_dir = os.path.join(current_app.config['GALLERY_DATA_PATH'], str(gallery_id), 'watermarked')
         os.makedirs(watermarked_dir, exist_ok=True)
@@ -214,7 +220,7 @@ def serve_full_image(gallery_id, image_id):
     if not os.path.exists(file_path):
         return jsonify({'error': 'Image not found'}), 404
 
-    if gallery.collect_emails and not current_user.is_authenticated:
+    if gallery.collect_emails and not is_manager:
         visitor_email = request.cookies.get(f'gallery_email_{gallery.id}')
         if visitor_email:
             access_log = GalleryAccessLog(
@@ -234,34 +240,14 @@ def serve_full_image(gallery_id, image_id):
 @admin_required
 @audit_log('delete', 'image')
 def delete_image(id):
-    image = Image.query.get_or_404(id)
+    image = _org_image_or_404(id)
     gallery = image.gallery
     gallery_id = image.gallery_id
 
     if gallery.cover_image_id == image.id:
         gallery.cover_image_id = None
 
-    if os.path.exists(image.file_path):
-        os.remove(image.file_path)
-
-    thumbnails_dir = os.path.join(current_app.config['GALLERY_DATA_PATH'], str(gallery_id), 'thumbnails')
-    for size in ['small', 'medium', 'large']:
-        name, ext = os.path.splitext(image.filename)
-        thumb_path = os.path.join(thumbnails_dir, f"{name}_{size}{ext}")
-        if os.path.exists(thumb_path):
-            os.remove(thumb_path)
-
-    gallery_dir = os.path.join(current_app.config['GALLERY_DATA_PATH'], str(gallery_id))
-    watermarked_path = os.path.join(gallery_dir, 'watermarked', image.filename)
-    if os.path.exists(watermarked_path):
-        os.remove(watermarked_path)
-
-    watermarked_thumbs_dir = os.path.join(gallery_dir, 'watermarked_thumbnails')
-    for size in ['small', 'medium', 'large']:
-        name, ext = os.path.splitext(image.filename)
-        wt_path = os.path.join(watermarked_thumbs_dir, f"{name}_{size}{ext}")
-        if os.path.exists(wt_path):
-            os.remove(wt_path)
+    _remove_derived_files(os.path.join(current_app.config['GALLERY_DATA_PATH'], str(gallery_id)), image)
 
     db.session.delete(image)
     db.session.commit()
@@ -275,7 +261,7 @@ def delete_image(id):
 @admin_required
 @audit_log('delete_all', 'image')
 def delete_all_images(gallery_id):
-    gallery = Gallery.query.get_or_404(gallery_id)
+    gallery = org_gallery_or_404(gallery_id)
     images = Image.query.filter_by(gallery_id=gallery_id).all()
 
     gallery_dir = os.path.join(current_app.config['GALLERY_DATA_PATH'], str(gallery_id))
@@ -298,13 +284,13 @@ def delete_all_images(gallery_id):
 @bp.route('/api/admin/galleries/<int:gallery_id>/regenerate-thumbnail/<int:image_id>', methods=['POST'])
 @admin_required
 def regenerate_thumbnail(gallery_id, image_id):
-    gallery = Gallery.query.get_or_404(gallery_id)
+    gallery = org_gallery_or_404(gallery_id)
     image = Image.query.filter_by(id=image_id, gallery_id=gallery_id).first_or_404()
 
     gallery_dir = os.path.join(current_app.config['GALLERY_DATA_PATH'], str(gallery_id))
     thumbnails_dir = os.path.join(gallery_dir, 'thumbnails')
 
-    for size in ['small', 'medium', 'large']:
+    for size in list(THUMBNAIL_SIZES):
         name, ext = os.path.splitext(image.filename)
         thumb_path = os.path.join(thumbnails_dir, f"{name}_{size}{ext}")
         if os.path.exists(thumb_path):
@@ -320,7 +306,7 @@ def regenerate_thumbnail(gallery_id, image_id):
 @bp.route('/api/admin/galleries/<int:gallery_id>/regenerate-watermark/<int:image_id>', methods=['POST'])
 @admin_required
 def regenerate_watermark(gallery_id, image_id):
-    gallery = Gallery.query.get_or_404(gallery_id)
+    gallery = org_gallery_or_404(gallery_id)
     image = Image.query.filter_by(id=image_id, gallery_id=gallery_id).first_or_404()
 
     if not os.path.exists(image.file_path):
@@ -338,7 +324,7 @@ def regenerate_watermark(gallery_id, image_id):
     watermarked_thumbs_dir = os.path.join(gallery_dir, 'watermarked_thumbnails')
     os.makedirs(watermarked_thumbs_dir, exist_ok=True)
     thumbnails_dir = os.path.join(gallery_dir, 'thumbnails')
-    for size in ['small', 'medium', 'large']:
+    for size in list(THUMBNAIL_SIZES):
         name, ext = os.path.splitext(image.filename)
         wt_path = os.path.join(watermarked_thumbs_dir, f"{name}_{size}{ext}")
         if os.path.exists(wt_path):
@@ -359,7 +345,7 @@ ALLOWED_WATERMARK_EXTENSIONS = {'png', 'jpg', 'jpeg', 'svg'}
 @bp.route('/api/admin/galleries/<int:gallery_id>/watermark-image', methods=['POST'])
 @admin_required
 def upload_watermark_image(gallery_id):
-    gallery = Gallery.query.get_or_404(gallery_id)
+    gallery = org_gallery_or_404(gallery_id)
 
     if 'file' not in request.files:
         return jsonify({'error': 'No file provided'}), 400
@@ -392,7 +378,7 @@ def upload_watermark_image(gallery_id):
 @bp.route('/api/admin/galleries/<int:gallery_id>/watermark-image', methods=['DELETE'])
 @admin_required
 def delete_watermark_image(gallery_id):
-    gallery = Gallery.query.get_or_404(gallery_id)
+    gallery = org_gallery_or_404(gallery_id)
 
     if gallery.watermark_image_path and os.path.exists(gallery.watermark_image_path):
         os.remove(gallery.watermark_image_path)
@@ -407,7 +393,7 @@ def delete_watermark_image(gallery_id):
 @bp.route('/api/admin/galleries/<int:gallery_id>/watermark-preview/<int:image_id>', methods=['GET'])
 @admin_required
 def watermark_preview(gallery_id, image_id):
-    gallery = Gallery.query.get_or_404(gallery_id)
+    gallery = org_gallery_or_404(gallery_id)
     image = Image.query.filter_by(id=image_id, gallery_id=gallery_id).first_or_404()
 
     if not os.path.exists(image.file_path):
@@ -451,7 +437,7 @@ def watermark_preview(gallery_id, image_id):
 @admin_required
 @audit_log('update_visibility', 'image')
 def update_image_visibility(id):
-    image = Image.query.get_or_404(id)
+    image = _org_image_or_404(id)
     data = request.get_json()
 
     is_hidden = data.get('is_hidden')
@@ -470,7 +456,7 @@ def update_image_visibility(id):
 @admin_required
 @audit_log('reorder', 'image')
 def update_image_order(id):
-    image = Image.query.get_or_404(id)
+    image = _org_image_or_404(id)
     data = request.get_json()
 
     new_order = data.get('order')

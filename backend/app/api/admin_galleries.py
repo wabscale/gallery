@@ -1,0 +1,354 @@
+"""Gallery management for the admin's current organization."""
+import os
+import secrets
+import shutil
+from flask import Blueprint, request, jsonify
+from flask_login import current_user
+from sqlalchemy.orm import joinedload
+from app import bcrypt, cache
+from app.models import db, Gallery, GalleryCredit, GalleryAccessLog, ProofingSelection
+from app.services.gallery_access import (
+    apply_image_sort, serialize_credits, set_credits, gallery_dir, share_url, public_url,
+)
+from app.services.org_settings import THEMES
+from app.services.tenancy import admin_org, org_gallery_or_404
+from app.utils.decorators import admin_required, audit_log
+from app.utils.helpers import slugify, to_utc_iso
+
+bp = Blueprint('admin_galleries', __name__, url_prefix='/api/admin/galleries')
+
+# Settings copied straight from the request body onto the gallery.
+PLAIN_FIELDS = (
+    'is_public', 'allow_download', 'thumbnail_only', 'collect_emails', 'image_sort',
+    'thumbnail_aspect_ratio', 'watermark_enabled', 'watermark_opacity', 'watermark_position',
+    'watermark_position_thumbnail', 'watermark_color', 'watermark_font', 'watermark_font_size',
+    'watermark_type', 'watermark_repeat', 'watermark_spacing', 'watermark_grid_angle',
+    'watermark_quality', 'thumbnail_quality', 'hover_animation', 'cover_image_id',
+    'is_featured', 'lock_cover', 'proofing_enabled',
+)
+WATERMARK_FIELDS = {f for f in PLAIN_FIELDS if f.startswith('watermark_')} | {'watermark_text'}
+
+
+def _summary(g):
+    return {
+        'id': g.id,
+        'name': g.name,
+        'slug': g.slug,
+        'category': g.category,
+        'is_public': g.is_public,
+        'is_featured': g.is_featured,
+        'has_password': bool(g.password_hash),
+        'allow_download': g.allow_download,
+        'collect_emails': g.collect_emails,
+        'watermark_enabled': g.watermark_enabled,
+        'proofing_enabled': g.proofing_enabled,
+        'hover_animation': g.hover_animation,
+        'cover_image_id': g.cover_image_id,
+        'image_count': g.image_count,
+        'owner_id': g.owner_id,
+        'public_url': public_url(g),
+        'created_at': to_utc_iso(g.created_at),
+        'updated_at': to_utc_iso(g.updated_at),
+    }
+
+
+def _detail(gallery):
+    images = apply_image_sort(gallery.images, gallery.image_sort).all()
+    settings = {field: getattr(gallery, field) for field in PLAIN_FIELDS}
+    return {
+        **_summary(gallery),
+        **settings,
+        'description': gallery.description,
+        'credits': serialize_credits(gallery),
+        'display_theme': gallery.display_theme,
+        'proofing_limit': gallery.proofing_limit,
+        'share_url': share_url(gallery),
+        'watermark_text': gallery.watermark_text,
+        'has_watermark_image': gallery.watermark_image_path is not None,
+        'proofing_count': gallery.selections.count(),
+        'images': [{
+            'id': img.id,
+            'filename': img.filename,
+            'original_filename': img.original_filename,
+            'width': img.width,
+            'height': img.height,
+            'is_hidden': img.is_hidden,
+            'order': img.order,
+        } for img in images],
+    }
+
+
+@bp.route('', methods=['GET'])
+@admin_required
+def list_galleries():
+    galleries = Gallery.query.filter_by(organization_id=admin_org().id).order_by(Gallery.created_at.desc()).all()
+    return jsonify([_summary(g) for g in galleries]), 200
+
+
+def _slug_taken(org_id, slug, exclude_id=None):
+    query = Gallery.query.filter(Gallery.organization_id == org_id, Gallery.slug == slug)
+    if exclude_id:
+        query = query.filter(Gallery.id != exclude_id)
+    return query.first() is not None
+
+
+@bp.route('', methods=['POST'])
+@admin_required
+@audit_log('create', 'gallery')
+def create_gallery():
+    data = request.get_json() or {}
+    name = (data.get('name') or '').strip()
+    if not name:
+        return jsonify({'error': 'Name is required'}), 400
+
+    org = admin_org()
+    slug = slugify(name)
+    if not slug:
+        return jsonify({'error': 'Name must contain letters or numbers'}), 400
+    if _slug_taken(org.id, slug):
+        return jsonify({'error': 'Gallery with this name already exists'}), 409
+
+    gallery = Gallery(name=name, slug=slug, organization_id=org.id, owner_id=current_user.id,
+                      description=data.get('description'))
+    _apply_fields(gallery, {k: v for k, v in data.items() if k not in ('name', 'slug', 'description')})
+    if 'credits' not in data:
+        set_credits(gallery, [{'role': GalleryCredit.DEFAULT_ROLE}])
+
+    db.session.add(gallery)
+    db.session.commit()
+
+    base = gallery_dir(gallery.id)
+    os.makedirs(os.path.join(base, 'originals'), exist_ok=True)
+    os.makedirs(os.path.join(base, 'thumbnails'), exist_ok=True)
+
+    return jsonify({'id': gallery.id, 'name': gallery.name, 'slug': gallery.slug,
+                    'message': 'Gallery created successfully'}), 201
+
+
+@bp.route('/<int:id>', methods=['GET'])
+@admin_required
+def get_gallery(id):
+    return jsonify(_detail(org_gallery_or_404(id))), 200
+
+
+def _apply_fields(gallery, data):
+    for field in PLAIN_FIELDS:
+        if field in data:
+            setattr(gallery, field, data[field])
+    if 'watermark_text' in data:
+        gallery.watermark_text = data['watermark_text'] or None
+    if 'category' in data:
+        gallery.category = (data['category'] or '').strip()[:100] or None
+    if 'display_theme' in data:
+        gallery.display_theme = data['display_theme'] if data['display_theme'] in THEMES else None
+    if 'proofing_limit' in data:
+        limit = data['proofing_limit']
+        gallery.proofing_limit = int(limit) if isinstance(limit, int) and limit > 0 else None
+    if 'credits' in data:
+        set_credits(gallery, data['credits'])
+    if 'password' in data:
+        password = data['password']
+        gallery.password_hash = bcrypt.generate_password_hash(password).decode('utf-8') if password else None
+
+
+def _apply_identity(gallery, data):
+    """Name/slug/description changes; returns an error tuple or None."""
+    if 'name' in data:
+        gallery.name = data['name']
+        if 'slug' not in data:
+            gallery.slug = slugify(data['name']) or gallery.slug
+    if 'description' in data:
+        gallery.description = data['description'] or None
+    if 'slug' in data:
+        new_slug = slugify(data['slug'])
+        if not new_slug:
+            return jsonify({'error': 'Slug cannot be empty'}), 400
+        gallery.slug = new_slug
+    if _slug_taken(gallery.organization_id, gallery.slug, gallery.id):
+        return jsonify({'error': 'A gallery with this slug already exists'}), 409
+    return None
+
+
+def _clear_watermark_cache(gallery):
+    base = gallery_dir(gallery.id)
+    for subdir in ('watermarked', 'watermarked_thumbnails'):
+        wm_dir = os.path.join(base, subdir)
+        if os.path.exists(wm_dir):
+            for f in os.listdir(wm_dir):
+                os.remove(os.path.join(wm_dir, f))
+
+
+@bp.route('/<int:id>', methods=['PUT'])
+@admin_required
+@audit_log('update', 'gallery')
+def update_gallery(id):
+    gallery = org_gallery_or_404(id)
+    data = request.get_json() or {}
+
+    error = _apply_identity(gallery, data)
+    if error:
+        db.session.rollback()
+        return error
+    _apply_fields(gallery, data)
+
+    if WATERMARK_FIELDS & data.keys():
+        _clear_watermark_cache(gallery)
+
+    db.session.commit()
+    cache.clear()
+    return jsonify({'message': 'Gallery updated successfully'}), 200
+
+
+@bp.route('/<int:id>', methods=['DELETE'])
+@admin_required
+@audit_log('delete', 'gallery')
+def delete_gallery(id):
+    gallery = org_gallery_or_404(id)
+    path = gallery_dir(gallery.id)
+    if os.path.exists(path):
+        shutil.rmtree(path)
+    db.session.delete(gallery)
+    db.session.commit()
+    cache.clear()
+    return jsonify({'message': 'Gallery deleted successfully'}), 200
+
+
+@bp.route('/<int:id>/clear-cache', methods=['POST'])
+@admin_required
+def clear_gallery_cache(id):
+    gallery = org_gallery_or_404(id)
+    cache_type = (request.get_json(silent=True) or {}).get('type', 'all')
+
+    dirs_to_clear = []
+    if cache_type in ('all', 'thumbnails'):
+        dirs_to_clear.append('thumbnails')
+    if cache_type in ('all', 'watermarks'):
+        dirs_to_clear.extend(['watermarked', 'watermarked_thumbnails'])
+
+    cleared = []
+    for subdir in dirs_to_clear:
+        d = os.path.join(gallery_dir(gallery.id), subdir)
+        if not os.path.exists(d):
+            continue
+        files = os.listdir(d)
+        for f in files:
+            os.remove(os.path.join(d, f))
+        if files:
+            cleared.append(f'{subdir} ({len(files)})')
+
+    cache.clear()
+    return jsonify({'message': f'Cleared: {", ".join(cleared) or "nothing to clear"}'}), 200
+
+
+@bp.route('/<int:id>/access-logs', methods=['GET'])
+@admin_required
+def get_gallery_access_logs(id):
+    gallery = org_gallery_or_404(id)
+    page = request.args.get('page', 1, type=int)
+    per_page = min(request.args.get('per_page', 50, type=int), 1000)
+
+    query = GalleryAccessLog.query.filter_by(gallery_id=gallery.id)\
+        .options(joinedload(GalleryAccessLog.image))\
+        .order_by(GalleryAccessLog.created_at.desc(), GalleryAccessLog.id.desc())
+
+    total = query.count()
+    logs = query.offset((page - 1) * per_page).limit(per_page).all()
+
+    return jsonify({
+        'total': total,
+        'page': page,
+        'per_page': per_page,
+        'logs': [{
+            'id': log.id,
+            'email': log.email,
+            'action': log.action,
+            'image_id': log.image_id,
+            'image_filename': log.image.original_filename if log.image else None,
+            'ip_address': log.ip_address,
+            'created_at': to_utc_iso(log.created_at)
+        } for log in logs]
+    }), 200
+
+
+# -- client sharing & proofing ---------------------------------------------
+
+@bp.route('/<int:id>/share-link', methods=['POST'])
+@admin_required
+@audit_log('create_share_link', 'gallery')
+def create_share_link(id):
+    """Generate (or rotate) the private client link, optionally turning on proofing."""
+    gallery = org_gallery_or_404(id)
+    data = request.get_json(silent=True) or {}
+    gallery.share_token = secrets.token_urlsafe(24)
+    if data.get('enable_proofing'):
+        gallery.proofing_enabled = True
+    if data.get('enable_watermark'):
+        gallery.watermark_enabled = True
+    db.session.commit()
+    return jsonify({'share_url': share_url(gallery), 'proofing_enabled': gallery.proofing_enabled,
+                    'watermark_enabled': gallery.watermark_enabled}), 200
+
+
+@bp.route('/<int:id>/share-link', methods=['DELETE'])
+@admin_required
+@audit_log('revoke_share_link', 'gallery')
+def revoke_share_link(id):
+    gallery = org_gallery_or_404(id)
+    gallery.share_token = None
+    db.session.commit()
+    return jsonify({'share_url': None}), 200
+
+
+def _selection_payload(selection):
+    return {
+        'id': selection.id,
+        'client_name': selection.client_name,
+        'client_email': selection.client_email,
+        'note': selection.note,
+        'submitted_at': to_utc_iso(selection.submitted_at),
+        'created_at': to_utc_iso(selection.created_at),
+        'updated_at': to_utc_iso(selection.updated_at),
+        'favorites': [{
+            'image_id': fav.image_id,
+            'original_filename': fav.image.original_filename,
+            'note': fav.note,
+            'created_at': to_utc_iso(fav.created_at),
+        } for fav in selection.favorites],
+    }
+
+
+@bp.route('/<int:id>/proofing', methods=['GET'])
+@admin_required
+def list_proofing_selections(id):
+    gallery = org_gallery_or_404(id)
+    selections = gallery.selections.order_by(ProofingSelection.updated_at.desc()).all()
+    return jsonify({
+        'proofing_enabled': gallery.proofing_enabled,
+        'proofing_limit': gallery.proofing_limit,
+        'share_url': share_url(gallery),
+        'selections': [_selection_payload(s) for s in selections],
+    }), 200
+
+
+def _selection_or_404(gallery, selection_id):
+    return ProofingSelection.query.filter_by(id=selection_id, gallery_id=gallery.id).first_or_404()
+
+
+@bp.route('/<int:id>/proofing/<int:selection_id>/reopen', methods=['POST'])
+@admin_required
+@audit_log('reopen_selection', 'gallery')
+def reopen_selection(id, selection_id):
+    selection = _selection_or_404(org_gallery_or_404(id), selection_id)
+    selection.submitted_at = None
+    db.session.commit()
+    return jsonify(_selection_payload(selection)), 200
+
+
+@bp.route('/<int:id>/proofing/<int:selection_id>', methods=['DELETE'])
+@admin_required
+@audit_log('delete_selection', 'gallery')
+def delete_selection(id, selection_id):
+    selection = _selection_or_404(org_gallery_or_404(id), selection_id)
+    db.session.delete(selection)
+    db.session.commit()
+    return jsonify({'message': 'Selection deleted'}), 200

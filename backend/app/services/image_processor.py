@@ -6,8 +6,12 @@ from PIL import Image, ImageDraw, ImageFont
 THUMBNAIL_SIZES = {
     'small': (200, 200),
     'medium': (400, 400),
-    'large': (800, 800)
+    'large': (800, 800),
+    # Generated on first request only: used by full-bleed landing banners.
+    'xlarge': (2048, 2048),
 }
+
+EAGER_SIZES = ('small', 'medium', 'large')
 
 WATERMARK_POSITIONS = [
     'bottom_right', 'bottom_left', 'top_right', 'top_left',
@@ -46,7 +50,7 @@ def generate_thumbnail(image_path, output_dir, size='medium', quality=85):
 
 
 def generate_all_thumbnails(image_path, output_dir, quality=85):
-    for size in THUMBNAIL_SIZES:
+    for size in EAGER_SIZES:
         generate_thumbnail(image_path, output_dir, size, quality)
 
 

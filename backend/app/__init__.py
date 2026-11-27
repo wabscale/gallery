@@ -33,6 +33,14 @@ def _configure_logging(app):
         app.logger.setLevel(logging.INFO)
 
 
+def _register_blueprints(app):
+    from app.api import (
+        galleries, admin_galleries, images, admin, downloads, site, org_admin, platform, proofing,
+    )
+    for module in (galleries, admin_galleries, images, admin, downloads, site, org_admin, platform, proofing):
+        app.register_blueprint(module.bp)
+
+
 def create_app(config_name=None):
     if config_name is None:
         config_name = os.environ.get('FLASK_ENV', 'production')
@@ -64,23 +72,20 @@ def create_app(config_name=None):
 
     @login_manager.user_loader
     def load_user(user_id):
-        return Admin.query.get(int(user_id))
+        return db.session.get(Admin, int(user_id))
 
     with app.app_context():
-        os.makedirs(app.config['GALLERY_DATA_PATH'], exist_ok=True)
-        os.makedirs(app.config['TEMP_UPLOAD_PATH'], exist_ok=True)
-        os.makedirs(app.config['ZIP_OUTPUT_PATH'], exist_ok=True)
+        for key in ('GALLERY_DATA_PATH', 'TEMP_UPLOAD_PATH', 'ZIP_OUTPUT_PATH', 'ORG_DATA_PATH'):
+            os.makedirs(app.config[key], exist_ok=True)
 
         db.create_all()
 
-        from app.migrations import migrate_photographer_instagram
-        migrate_photographer_instagram()
+        from app.migrations import run_migrations
+        run_migrations()
 
-        from app.api import galleries, images, admin, downloads, site_settings
-        app.register_blueprint(galleries.bp)
-        app.register_blueprint(images.bp)
-        app.register_blueprint(admin.bp)
-        app.register_blueprint(downloads.bp)
-        app.register_blueprint(site_settings.bp)
+        from app.services.traefik_sync import sync_traefik_domains
+        sync_traefik_domains()
+
+        _register_blueprints(app)
 
     return app

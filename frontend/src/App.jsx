@@ -1,19 +1,25 @@
-import { useState, useEffect, createContext, useContext } from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router';
-import { ThemeProvider, CssBaseline, AppBar, Toolbar, Typography, IconButton } from '@mui/material';
-import { LightMode, DarkMode } from '@mui/icons-material';
+import { useState, useEffect, createContext, useContext, lazy, Suspense } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, Outlet } from 'react-router';
+import { ThemeProvider, CssBaseline, Box, CircularProgress } from '@mui/material';
 import { AuthProvider, useAuth } from './hooks/useAuth';
-import { SiteSettingsProvider, useSiteSettings } from './hooks/useSiteSettings';
+import { AdminOrgProvider } from './hooks/useAdminOrg';
 import { darkTheme, lightTheme } from './theme';
-import GalleryList from './components/gallery/GalleryList';
-import GalleryGrid from './components/gallery/GalleryGrid';
-import Login from './components/admin/Login';
-import AdminDashboard from './components/admin/AdminDashboard';
-import GalleryManager from './components/admin/GalleryManager';
-import GalleryDetails from './components/admin/GalleryDetails';
-import SiteSettings from './components/admin/SiteSettings';
-import UserManager from './components/admin/UserManager';
-import AdminLayout from './components/admin/AdminLayout';
+import PublicSite from './site/PublicSite';
+
+// The admin panel is a separate chunk so visitors never download it.
+const Login = lazy(() => import('./components/admin/Login'));
+const AdminLayout = lazy(() => import('./components/admin/AdminLayout'));
+const OrgDashboard = lazy(() => import('./components/admin/dashboard/OrgDashboard'));
+const GalleryManager = lazy(() => import('./components/admin/GalleryManager'));
+const GalleryDetails = lazy(() => import('./components/admin/GalleryDetails'));
+const SiteEditor = lazy(() => import('./components/admin/site/SiteEditor'));
+const Inquiries = lazy(() => import('./components/admin/inquiries/Inquiries'));
+const Team = lazy(() => import('./components/admin/team/Team'));
+const PlatformOverview = lazy(() => import('./components/admin/platform/PlatformOverview'));
+const OrganizationList = lazy(() => import('./components/admin/platform/OrganizationList'));
+const OrganizationDetail = lazy(() => import('./components/admin/platform/OrganizationDetail'));
+const PlatformUsers = lazy(() => import('./components/admin/platform/PlatformUsers'));
+const AuditLogPage = lazy(() => import('./components/admin/platform/AuditLogPage'));
 
 const ThemeContext = createContext(null);
 
@@ -25,24 +31,20 @@ export const useThemeMode = () => {
   return context;
 };
 
-const ThemeModeProvider = ({ children }) => {
-  const [mode, setMode] = useState(() => {
-    return localStorage.getItem('themeMode') || 'dark';
-  });
+// Light/dark preference for the admin panel. Public pages are themed by
+// their organization instead (see site/SiteContext).
+const AdminThemeProvider = ({ children }) => {
+  const [mode, setMode] = useState(() => localStorage.getItem('themeMode') || 'dark');
 
   useEffect(() => {
     localStorage.setItem('themeMode', mode);
   }, [mode]);
 
-  const toggleMode = () => {
-    setMode(prev => (prev === 'dark' ? 'light' : 'dark'));
-  };
-
-  const theme = mode === 'dark' ? darkTheme : lightTheme;
+  const toggleMode = () => setMode((prev) => (prev === 'dark' ? 'light' : 'dark'));
 
   return (
     <ThemeContext.Provider value={{ mode, toggleMode }}>
-      <ThemeProvider theme={theme}>
+      <ThemeProvider theme={mode === 'dark' ? darkTheme : lightTheme}>
         <CssBaseline />
         {children}
       </ThemeProvider>
@@ -50,68 +52,78 @@ const ThemeModeProvider = ({ children }) => {
   );
 };
 
-const ThemeToggleButton = () => {
-  const { mode, toggleMode } = useThemeMode();
-  return (
-    <IconButton color="inherit" onClick={toggleMode} aria-label="Toggle theme">
-      {mode === 'dark' ? <LightMode /> : <DarkMode />}
-    </IconButton>
-  );
-};
+const PageLoader = () => (
+  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '60vh' }}>
+    <CircularProgress size={28} />
+  </Box>
+);
 
-const ProtectedRoute = ({ children }) => {
+const AdminRoot = () => (
+  <AdminThemeProvider>
+    <AuthProvider>
+      <Suspense fallback={<PageLoader />}>
+        <Outlet />
+      </Suspense>
+    </AuthProvider>
+  </AdminThemeProvider>
+);
+
+const ProtectedArea = () => {
   const { user, loading } = useAuth();
-
-  if (loading) return <Typography>Loading...</Typography>;
-  if (!user) return <Navigate to="/admin/login" />;
-
-  return children;
+  if (loading) return <PageLoader />;
+  if (!user) return <Navigate to="/admin/login" replace />;
+  return (
+    <AdminOrgProvider>
+      <AdminLayout>
+        <Suspense fallback={<PageLoader />}>
+          <Outlet />
+        </Suspense>
+      </AdminLayout>
+    </AdminOrgProvider>
+  );
 };
 
-const PublicLayout = ({ children }) => {
-  const { settings } = useSiteSettings();
-  return (
-    <>
-      <AppBar position="static">
-        <Toolbar>
-          <Typography
-            variant="h6"
-            component="a"
-            href="/"
-            noWrap
-            sx={{ flexGrow: 1, minWidth: 0, textDecoration: 'none', color: 'inherit' }}
-          >
-            {settings.site_heading}
-          </Typography>
-          <ThemeToggleButton />
-        </Toolbar>
-      </AppBar>
-      {children}
-    </>
-  );
+const RequireSuperAdmin = () => {
+  const { user } = useAuth();
+  return user?.is_super_admin ? <Outlet /> : <Navigate to="/admin" replace />;
+};
+
+const RequireOrgAdmin = () => {
+  const { user } = useAuth();
+  return user?.is_org_admin ? <Outlet /> : <Navigate to="/admin" replace />;
 };
 
 function App() {
   return (
-    <ThemeModeProvider>
-      <SiteSettingsProvider>
-      <AuthProvider>
-        <BrowserRouter>
-          <Routes>
-            <Route path="/" element={<PublicLayout><GalleryList /></PublicLayout>} />
-            <Route path="/gallery/:slug" element={<PublicLayout><GalleryGrid /></PublicLayout>} />
-
-            <Route path="/admin/login" element={<Login />} />
-            <Route path="/admin" element={<ProtectedRoute><AdminLayout><AdminDashboard /></AdminLayout></ProtectedRoute>} />
-            <Route path="/admin/galleries" element={<ProtectedRoute><AdminLayout><GalleryManager /></AdminLayout></ProtectedRoute>} />
-            <Route path="/admin/galleries/:id" element={<ProtectedRoute><AdminLayout><GalleryDetails /></AdminLayout></ProtectedRoute>} />
-            <Route path="/admin/settings" element={<ProtectedRoute><AdminLayout><SiteSettings /></AdminLayout></ProtectedRoute>} />
-            <Route path="/admin/users" element={<ProtectedRoute><AdminLayout><UserManager /></AdminLayout></ProtectedRoute>} />
-          </Routes>
-        </BrowserRouter>
-      </AuthProvider>
-      </SiteSettingsProvider>
-    </ThemeModeProvider>
+    <BrowserRouter>
+      <Routes>
+        <Route path="/admin" element={<AdminRoot />}>
+          <Route path="login" element={<Login />} />
+          <Route element={<ProtectedArea />}>
+            <Route index element={<OrgDashboard />} />
+            <Route path="galleries" element={<GalleryManager />} />
+            <Route path="galleries/:id" element={<GalleryDetails />} />
+            <Route path="inquiries" element={<Inquiries />} />
+            <Route path="team" element={<Team />} />
+            <Route element={<RequireOrgAdmin />}>
+              <Route path="site" element={<SiteEditor />} />
+            </Route>
+            <Route path="settings" element={<Navigate to="/admin/site" replace />} />
+            <Route path="users" element={<Navigate to="/admin/team" replace />} />
+            <Route path="platform" element={<RequireSuperAdmin />}>
+              <Route index element={<PlatformOverview />} />
+              <Route path="organizations" element={<OrganizationList />} />
+              <Route path="organizations/:id" element={<OrganizationDetail />} />
+              <Route path="users" element={<PlatformUsers />} />
+              <Route path="audit" element={<AuditLogPage />} />
+            </Route>
+            <Route path="*" element={<Navigate to="/admin" replace />} />
+          </Route>
+        </Route>
+        <Route path="/o/:orgSlug/*" element={<PublicSite />} />
+        <Route path="/*" element={<PublicSite />} />
+      </Routes>
+    </BrowserRouter>
   );
 }
 

@@ -1,16 +1,48 @@
 import axios from 'axios';
 
+// -- organization routing ----------------------------------------------------
+// Public pages resolve their organization from the Host header, or from an
+// explicit /o/<slug> path prefix (sent to the API as X-Org-Slug). Admin pages
+// work inside one organization at a time; super admins can switch, which is
+// sent as X-Org-Context and remembered per browser.
+
+const ORG_PATH = /^\/o\/([a-z0-9-]+)(\/|$)/;
+const ADMIN_ORG_KEY = 'adminOrgContext';
+
+export const orgSlugFromPath = (pathname = window.location.pathname) => pathname.match(ORG_PATH)?.[1] || null;
+
+// Prefix for public links: '' on an org's own domain, '/o/<slug>' otherwise.
+export const sitePrefix = () => {
+  const slug = orgSlugFromPath();
+  return slug ? `/o/${slug}` : '';
+};
+
+export const getAdminOrgContext = () => localStorage.getItem(ADMIN_ORG_KEY);
+export const setAdminOrgContext = (id) => {
+  if (id) localStorage.setItem(ADMIN_ORG_KEY, String(id));
+  else localStorage.removeItem(ADMIN_ORG_KEY);
+};
+
+// Absolute URL for a path on an organization's public site.
+export const absoluteUrl = (url) => (url && url.startsWith('/') ? `${window.location.origin}${url}` : url);
+
 const api = axios.create({
   baseURL: '/api',
   withCredentials: true,
-  headers: {
-    'Content-Type': 'application/json'
-  }
+  headers: { 'Content-Type': 'application/json' },
+});
+
+api.interceptors.request.use((config) => {
+  const slug = orgSlugFromPath();
+  if (slug) config.headers['X-Org-Slug'] = slug;
+  const context = getAdminOrgContext();
+  if (context && window.location.pathname.startsWith('/admin')) config.headers['X-Org-Context'] = context;
+  return config;
 });
 
 api.interceptors.response.use(
-  response => response,
-  error => {
+  (response) => response,
+  (error) => {
     if (error.response?.status === 401) {
       const path = window.location.pathname;
       const isAdminRoute = path.startsWith('/admin');
@@ -26,16 +58,39 @@ api.interceptors.response.use(
 
 export default api;
 
+const upload = (url, file, onProgress) => {
+  const formData = new FormData();
+  formData.append('file', file);
+  return api.post(url, formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+    onUploadProgress: onProgress,
+  });
+};
+
+const tz = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 export const authAPI = {
   login: (username, password) => api.post('/auth/login', { username, password }),
   logout: () => api.post('/auth/logout'),
-  me: () => api.get('/auth/me')
+  me: () => api.get('/auth/me'),
+  context: () => api.get('/auth/context'),
+};
+
+// -- public site ---------------------------------------------------------------
+
+export const siteAPI = {
+  get: () => api.get('/site'),
+  trackLanding: () => api.post('/track', { kind: 'landing', ref: document.referrer || null }),
+  sendInquiry: (data) => api.post('/inquiries', data),
 };
 
 export const galleriesAPI = {
   listPublic: () => api.get('/galleries'),
-  getBySlug: (slug) => api.get(`/galleries/${slug}`),
+  // track=1 records a visit; pass it only on the first load of a gallery page
+  getBySlug: (slug, { key, track } = {}) => api.get(`/galleries/${slug}`, {
+    params: { key: key || undefined, track: track ? 1 : undefined, ref: track ? document.referrer || undefined : undefined },
+  }),
+  preview: (slug) => api.get(`/galleries/${slug}/preview`),
   authenticate: (slug, password) => api.post(`/galleries/${slug}/authenticate`, { password }),
   submitEmail: (slug, email) => api.post(`/galleries/${slug}/submit-email`, { email }),
 
@@ -45,62 +100,89 @@ export const galleriesAPI = {
   update: (id, data) => api.put(`/admin/galleries/${id}`, data),
   delete: (id) => api.delete(`/admin/galleries/${id}`),
   getAccessLogs: (id, page = 1, perPage = 50) => api.get(`/admin/galleries/${id}/access-logs`, { params: { page, per_page: perPage } }),
-  clearCache: (id, type) => api.post(`/admin/galleries/${id}/clear-cache`, { type })
+  clearCache: (id, type) => api.post(`/admin/galleries/${id}/clear-cache`, { type }),
+};
+
+// Client favorites on a proofing gallery (public side).
+export const proofingAPI = {
+  get: (slug) => api.get(`/galleries/${slug}/proofing`),
+  start: (slug, name, email) => api.post(`/galleries/${slug}/proofing/start`, { name, email }),
+  addFavorite: (slug, imageId, note) => api.put(`/galleries/${slug}/proofing/favorites/${imageId}`, note === undefined ? {} : { note }),
+  removeFavorite: (slug, imageId) => api.delete(`/galleries/${slug}/proofing/favorites/${imageId}`),
+  updateNote: (slug, note) => api.put(`/galleries/${slug}/proofing`, { note }),
+  submit: (slug) => api.post(`/galleries/${slug}/proofing/submit`),
+};
+
+// Photographer side of proofing and client sharing.
+export const sharingAPI = {
+  createLink: (galleryId, { enableProofing = false, enableWatermark = false } = {}) =>
+    api.post(`/admin/galleries/${galleryId}/share-link`, { enable_proofing: enableProofing, enable_watermark: enableWatermark }),
+  revokeLink: (galleryId) => api.delete(`/admin/galleries/${galleryId}/share-link`),
+  selections: (galleryId) => api.get(`/admin/galleries/${galleryId}/proofing`),
+  reopen: (galleryId, selectionId) => api.post(`/admin/galleries/${galleryId}/proofing/${selectionId}/reopen`),
+  remove: (galleryId, selectionId) => api.delete(`/admin/galleries/${galleryId}/proofing/${selectionId}`),
 };
 
 export const imagesAPI = {
-  upload: (galleryId, file, onProgress) => {
-    const formData = new FormData();
-    formData.append('file', file);
-
-    return api.post(`/admin/galleries/${galleryId}/images`, formData, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-      onUploadProgress: onProgress
-    });
-  },
+  upload: (galleryId, file, onProgress) => upload(`/admin/galleries/${galleryId}/images`, file, onProgress),
   delete: (id) => api.delete(`/admin/images/${id}`),
   deleteAll: (galleryId) => api.delete(`/admin/galleries/${galleryId}/images`),
   regenerateThumbnail: (galleryId, imageId) => api.post(`/admin/galleries/${galleryId}/regenerate-thumbnail/${imageId}`),
   regenerateWatermark: (galleryId, imageId) => api.post(`/admin/galleries/${galleryId}/regenerate-watermark/${imageId}`),
-  uploadWatermarkImage: (galleryId, file) => {
-    const formData = new FormData();
-    formData.append('file', file);
-    return api.post(`/admin/galleries/${galleryId}/watermark-image`, formData, {
-      headers: { 'Content-Type': 'multipart/form-data' }
-    });
-  },
+  uploadWatermarkImage: (galleryId, file) => upload(`/admin/galleries/${galleryId}/watermark-image`, file),
   deleteWatermarkImage: (galleryId) => api.delete(`/admin/galleries/${galleryId}/watermark-image`),
   updateVisibility: (id, isHidden) => api.put(`/admin/images/${id}/visibility`, { is_hidden: isHidden }),
-  updateOrder: (id, order) => api.put(`/admin/images/${id}/order`, { order })
+  updateOrder: (id, order) => api.put(`/admin/images/${id}/order`, { order }),
 };
 
 export const downloadsAPI = {
   requestZip: (slug) => api.post(`/galleries/${slug}/download`),
   checkStatus: (taskId) => api.get(`/downloads/${taskId}/status`),
-  downloadFile: (taskId) => `/api/downloads/${taskId}/file`
+  downloadFile: (taskId) => `/api/downloads/${taskId}/file`,
 };
 
-export const adminAPI = {
-  getMetrics: () => api.get('/auth/admin/metrics'),
-  getActivity: (days = 30, tz = Intl.DateTimeFormat().resolvedOptions().timeZone) =>
-    api.get('/auth/admin/activity', { params: { days, tz } }),
-  getAuditLogs: (page = 1, perPage = 50) => api.get('/auth/admin/audit-logs', { params: { page, per_page: perPage } }),
-  listUsers: () => api.get('/auth/admin/users'),
-  createUser: (data) => api.post('/auth/admin/users', data),
-  updateUser: (id, data) => api.put(`/auth/admin/users/${id}`, data),
-  deleteUser: (id) => api.delete(`/auth/admin/users/${id}`),
+// -- organization admin ----------------------------------------------------------
+
+export const orgAPI = {
+  get: () => api.get('/admin/org'),
+  update: (data) => api.put('/admin/org', data),
+  uploadAsset: (kind, file) => upload(`/admin/org/assets/${kind}`, file),
+  deleteAsset: (kind) => api.delete(`/admin/org/assets/${kind}`),
+  analytics: (days = 30) => api.get('/admin/analytics', { params: { days, tz: tz() } }),
+  auditLogs: (page = 1) => api.get('/admin/audit-logs', { params: { page } }),
 };
 
-export const siteSettingsAPI = {
-  getPublic: () => api.get('/site-settings'),
-  get: () => api.get('/admin/site-settings'),
-  update: (data) => api.put('/admin/site-settings', data),
-  uploadFavicon: (file) => {
-    const formData = new FormData();
-    formData.append('file', file);
-    return api.post('/admin/site-settings/favicon', formData, {
-      headers: { 'Content-Type': 'multipart/form-data' }
-    });
-  },
-  deleteFavicon: () => api.delete('/admin/site-settings/favicon')
+export const membersAPI = {
+  list: () => api.get('/admin/members'),
+  create: (data) => api.post('/admin/members', data),
+  update: (id, data) => api.put(`/admin/members/${id}`, data),
+  delete: (id) => api.delete(`/admin/members/${id}`),
+};
+
+export const inquiriesAPI = {
+  list: (status = 'inbox') => api.get('/admin/inquiries', { params: { status } }),
+  update: (id, data) => api.put(`/admin/inquiries/${id}`, data),
+  delete: (id) => api.delete(`/admin/inquiries/${id}`),
+};
+
+// -- platform (super admin) ------------------------------------------------------
+
+export const platformAPI = {
+  analytics: (days = 30) => api.get('/platform/analytics', { params: { days, tz: tz() } }),
+  listOrgs: () => api.get('/platform/organizations'),
+  getOrg: (id) => api.get(`/platform/organizations/${id}`),
+  orgAnalytics: (id, days = 30) => api.get(`/platform/organizations/${id}/analytics`, { params: { days, tz: tz() } }),
+  createOrg: (data) => api.post('/platform/organizations', data),
+  updateOrg: (id, data) => api.put(`/platform/organizations/${id}`, data),
+  deleteOrg: (id, confirm) => api.delete(`/platform/organizations/${id}`, { data: { confirm } }),
+  addDomain: (id, domain, isPrimary = false) => api.post(`/platform/organizations/${id}/domains`, { domain, is_primary: isPrimary }),
+  makePrimaryDomain: (id, domainId) => api.put(`/platform/organizations/${id}/domains/${domainId}`),
+  removeDomain: (id, domainId) => api.delete(`/platform/organizations/${id}/domains/${domainId}`),
+  uploadAsset: (id, kind, file) => upload(`/platform/organizations/${id}/assets/${kind}`, file),
+  deleteAsset: (id, kind) => api.delete(`/platform/organizations/${id}/assets/${kind}`),
+  listUsers: () => api.get('/platform/users'),
+  createUser: (data) => api.post('/platform/users', data),
+  updateUser: (id, data) => api.put(`/platform/users/${id}`, data),
+  deleteUser: (id) => api.delete(`/platform/users/${id}`),
+  auditLogs: (page = 1, organizationId) => api.get('/platform/audit-logs', { params: { page, organization_id: organizationId || undefined } }),
 };

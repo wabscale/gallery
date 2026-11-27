@@ -1,4 +1,13 @@
 import { createTheme } from '@mui/material';
+import '@fontsource-variable/inter';
+
+const typography = {
+  fontFamily: '"Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", sans-serif',
+  h4: { fontWeight: 650, letterSpacing: '-0.02em' },
+  h5: { fontWeight: 650, letterSpacing: '-0.01em' },
+  h6: { fontWeight: 600 },
+  button: { textTransform: 'none', fontWeight: 600 },
+};
 
 const neonGlow = (color, spread = 4) =>
   `0 0 ${spread}px ${color}, 0 0 ${spread * 2}px ${color}40`;
@@ -41,6 +50,7 @@ const sharedComponents = {
 };
 
 const darkTheme = createTheme({
+  typography,
   palette: {
     mode: 'dark',
     primary: {
@@ -195,6 +205,7 @@ const darkTheme = createTheme({
 });
 
 const lightTheme = createTheme({
+  typography,
   palette: {
     mode: 'light',
     primary: {

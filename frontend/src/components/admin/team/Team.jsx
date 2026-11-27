@@ -86,7 +86,10 @@ const RemoveMemberDialog = ({ member, onClose, onConfirm }) => (
     <DialogTitle>Remove team member</DialogTitle>
     <DialogContent>
       <Typography variant="body2" color="text.secondary">
-        Remove {member?.username}? Their account is deleted and the galleries they own are transferred to you.
+        Remove {member?.username} from this organization? Galleries they own here are transferred to you.
+        {(member?.memberships?.length || 0) > 1
+          ? ' They keep access to their other organizations.'
+          : ' This is their only organization, so their account is deleted.'}
       </Typography>
     </DialogContent>
     <DialogActions>
@@ -130,8 +133,8 @@ const Team = () => {
 
   const remove = async () => {
     try {
-      await membersAPI.delete(deleteTarget.id);
-      setToast('Member removed; their galleries now belong to you');
+      const response = await membersAPI.delete(deleteTarget.id);
+      setToast(response.data.account_deleted ? `${deleteTarget.username}'s account was deleted` : `${deleteTarget.username} was removed from this organization`);
       load();
     } catch (err) {
       setError(err.response?.data?.error || 'Failed to remove member');

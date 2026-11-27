@@ -16,11 +16,27 @@ const template = (showOrg) => ({
 const RoleChip = ({ user }) => (
   <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
     {user.is_super_admin && <Chip label="Super admin" size="small" color="secondary" sx={{ height: 20, fontSize: '0.68rem', fontWeight: 700 }} />}
-    {(!user.is_super_admin || user.organization_id) && (
+    {user.role && (
       <Chip label={user.role === 'editor' ? 'Editor' : 'Admin'} size="small" variant="outlined" sx={{ height: 20, fontSize: '0.68rem', fontWeight: 600 }} />
     )}
   </Box>
 );
+
+// Every organization the account belongs to, with its role there.
+const Memberships = ({ user }) => {
+  const list = user.memberships || [];
+  if (!list.length) return <Typography variant="body2" color="text.disabled">{user.is_super_admin ? 'All (super admin)' : 'None'}</Typography>;
+  return (
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.25, minWidth: 0 }}>
+      {list.slice(0, 3).map((m) => (
+        <Typography key={m.organization_id} variant="body2" noWrap>
+          {m.organization_name} <Box component="span" sx={{ color: 'text.secondary', fontSize: '0.75rem' }}>· {m.role === 'editor' ? 'Editor' : 'Admin'}</Box>
+        </Typography>
+      ))}
+      {list.length > 3 && <Typography variant="caption" color="text.secondary">+{list.length - 3} more</Typography>}
+    </Box>
+  );
+};
 
 const LastLogin = ({ user }) => (
   user.last_login_at ? (
@@ -39,7 +55,7 @@ export const TwoFactorBadge = ({ user }) => (
   </Tooltip>
 );
 
-const UserRow = ({ user, showOrg, isSelf, onEdit, onDelete, onReset }) => (
+const UserRow = ({ user, showOrg, isSelf, onEdit, onDelete, onReset, deleteLabel }) => (
   <ListRow template={template(showOrg)} dimmed={!user.is_active}>
     <InitialsAvatar name={user.username} />
     <Cell>
@@ -50,12 +66,14 @@ const UserRow = ({ user, showOrg, isSelf, onEdit, onDelete, onReset }) => (
       <Typography variant="body2" color="text.secondary" noWrap>{user.email}</Typography>
       <Box sx={{ display: { xs: 'flex', md: 'none' }, gap: 1, mt: 0.5, alignItems: 'center', flexWrap: 'wrap' }}>
         <RoleChip user={user} />
-        {showOrg && user.organization_name && <Typography variant="caption" color="text.secondary">{user.organization_name}</Typography>}
+        {showOrg && user.memberships?.length > 0 && (
+          <Typography variant="caption" color="text.secondary">{user.memberships.map((m) => m.organization_name).join(', ')}</Typography>
+        )}
       </Box>
     </Cell>
     {showOrg && (
       <Cell hideBelow="md">
-        <Typography variant="body2" noWrap color={user.organization_name ? 'text.primary' : 'text.disabled'}>{user.organization_name || 'No organization'}</Typography>
+        <Memberships user={user} />
       </Cell>
     )}
     <Cell hideBelow="md"><RoleChip user={user} /></Cell>
@@ -70,8 +88,8 @@ const UserRow = ({ user, showOrg, isSelf, onEdit, onDelete, onReset }) => (
       )}
       <Tooltip title="Edit"><IconButton size="small" onClick={() => onEdit(user)} aria-label={`Edit ${user.username}`}><EditOutlined fontSize="small" /></IconButton></Tooltip>
       {!isSelf && (
-        <Tooltip title="Delete">
-          <IconButton size="small" onClick={() => onDelete(user)} aria-label={`Delete ${user.username}`}
+        <Tooltip title={deleteLabel}>
+          <IconButton size="small" onClick={() => onDelete(user)} aria-label={`${deleteLabel} ${user.username}`}
             sx={{ '@media (hover: hover)': { '&:hover': { color: 'error.main' } } }}>
             <DeleteOutline fontSize="small" />
           </IconButton>
@@ -81,7 +99,7 @@ const UserRow = ({ user, showOrg, isSelf, onEdit, onDelete, onReset }) => (
   </ListRow>
 );
 
-const UserTable = ({ users, loading, showOrg, onEdit, onDelete, onChanged, empty }) => {
+const UserTable = ({ users, loading, showOrg, onEdit, onDelete, onChanged, empty, deleteLabel = 'Delete' }) => {
   const { user: me } = useAuth();
   const [resetting, setResetting] = useState(null);
   return (
@@ -89,7 +107,7 @@ const UserTable = ({ users, loading, showOrg, onEdit, onDelete, onChanged, empty
       <ListHeader template={template(showOrg).md}>
         <span />
         <HeaderCell>User</HeaderCell>
-        {showOrg && <HeaderCell>Organization</HeaderCell>}
+        {showOrg && <HeaderCell>Organizations</HeaderCell>}
         <HeaderCell>Role</HeaderCell>
         <HeaderCell>Status</HeaderCell>
         <HeaderCell>Last login</HeaderCell>
@@ -98,7 +116,7 @@ const UserTable = ({ users, loading, showOrg, onEdit, onDelete, onChanged, empty
       {loading && <SkeletonRows count={3} />}
       {!loading && users.length === 0 && empty}
       {users.map((u) => (
-        <UserRow key={u.id} user={u} showOrg={showOrg} isSelf={u.id === me?.id} onEdit={onEdit} onDelete={onDelete}
+        <UserRow key={u.id} user={u} showOrg={showOrg} isSelf={u.id === me?.id} onEdit={onEdit} onDelete={onDelete} deleteLabel={deleteLabel}
           onReset={me?.is_super_admin ? setResetting : undefined} />
       ))}
       <ResetTwoFactorDialog user={resetting} isSelf={resetting?.id === me?.id} onClose={() => setResetting(null)}

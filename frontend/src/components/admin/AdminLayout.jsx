@@ -60,7 +60,7 @@ const OrgSwitcher = ({ onNavigate }) => {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [anchor, setAnchor] = useState(null);
-  const canSwitch = user?.is_super_admin && available.length > 1;
+  const canSwitch = available.length > 1;
 
   const choose = async (id) => {
     setAnchor(null);
@@ -95,13 +95,14 @@ const OrgSwitcher = ({ onNavigate }) => {
       </Box>
       <Menu anchorEl={anchor} open={!!anchor} onClose={() => setAnchor(null)}
         slotProps={{ paper: { sx: { width: DRAWER_WIDTH - 24, maxHeight: 420 } } }}>
-        <ListSubheader sx={{ lineHeight: '32px', bgcolor: 'background.paper' }}>Work in organization</ListSubheader>
+        <ListSubheader sx={{ lineHeight: '32px', bgcolor: 'background.paper' }}>{user?.is_super_admin ? 'Work in organization' : 'Your organizations'}</ListSubheader>
         {available.map((o) => (
           <MenuItem key={o.id} onClick={() => choose(o.id)} selected={o.id === org?.id} sx={{ gap: 1.5 }}>
             <OrgMark org={o} size={28} />
             <Box sx={{ flex: 1, minWidth: 0 }}>
               <Typography variant="body2" fontWeight={600} noWrap>{o.name}</Typography>
-              {!o.is_active && <Typography variant="caption" color="error.main">Suspended</Typography>}
+              {!o.is_active ? <Typography variant="caption" color="error.main">Suspended</Typography>
+                : !user?.is_super_admin && <Typography variant="caption" color="text.secondary">{o.role === 'editor' ? 'Editor' : 'Admin'}</Typography>}
             </Box>
             {o.id === org?.id && <Check fontSize="small" color="primary" />}
           </MenuItem>

@@ -65,9 +65,14 @@ const Header = ({ account }) => (
     </Avatar>
     <Box sx={{ flex: 1, minWidth: 0 }}>
       <Typography variant="h5" noWrap>{account.username}</Typography>
-      <Typography variant="body2" color="text.secondary" noWrap>{account.email}{account.organization_name ? ` · ${account.organization_name}` : ''}</Typography>
+      <Typography variant="body2" color="text.secondary" noWrap>{account.email}</Typography>
+      <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap', mt: 1 }}>
+        {account.organizations.map((o) => (
+          <Chip key={o.id} size="small" variant="outlined" label={`${o.name} · ${o.role === 'editor' ? 'Editor' : 'Admin'}`} sx={{ height: 22 }} />
+        ))}
+      </Box>
     </Box>
-    <Chip label={account.is_super_admin ? 'Super admin' : account.role === 'editor' ? 'Editor' : 'Admin'} color={account.is_super_admin ? 'secondary' : 'primary'} variant="outlined" />
+    {account.is_super_admin && <Chip label="Super admin" color="secondary" variant="outlined" />}
   </ListShell>
 );
 

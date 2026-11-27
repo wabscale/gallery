@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import { authAPI, setAdminOrgContext, getAdminOrgContext } from '../services/api';
+import { useAuth } from './useAuth';
 
 const AdminOrgContext = createContext(null);
 
@@ -12,6 +13,7 @@ export const useAdminOrg = () => {
 // The organization the admin panel is working in. Switching bumps `epoch`,
 // which the layout uses as a key so every page remounts and refetches.
 export const AdminOrgProvider = ({ children }) => {
+  const { checkAuth } = useAuth();
   const [org, setOrg] = useState(null);
   const [available, setAvailable] = useState([]);
   const [epoch, setEpoch] = useState(0);
@@ -32,9 +34,9 @@ export const AdminOrgProvider = ({ children }) => {
 
   const switchOrg = useCallback(async (id) => {
     setAdminOrgContext(id);
-    await load();
+    await Promise.all([load(), checkAuth()]);  // role and admin rights differ per organization
     setEpoch((e) => e + 1);
-  }, [load]);
+  }, [load, checkAuth]);
 
   return (
     <AdminOrgContext.Provider value={{ org, available, switchOrg, refresh: load, epoch, loading }}>

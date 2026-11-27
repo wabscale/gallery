@@ -17,7 +17,9 @@ const ROLE_FILTERS = [
 const matches = (u, { search, org, role }) => {
   const q = search.trim().toLowerCase();
   if (q && !u.username.toLowerCase().includes(q) && !u.email.toLowerCase().includes(q)) return false;
-  if (org !== 'all' && String(u.organization_id || 'none') !== String(org)) return false;
+  const orgIds = (u.memberships || []).map((m) => String(m.organization_id));
+  if (org === 'none' && orgIds.length) return false;
+  if (org !== 'all' && org !== 'none' && !orgIds.includes(String(org))) return false;
   if (role === 'super') return u.is_super_admin;
   return role === 'all' || (!u.is_super_admin && u.role === role);
 };

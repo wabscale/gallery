@@ -121,6 +121,7 @@ export const galleriesAPI = {
   delete: (id) => api.delete(`/admin/galleries/${id}`),
   getAccessLogs: (id, page = 1, perPage = 50) => api.get(`/admin/galleries/${id}/access-logs`, { params: { page, per_page: perPage } }),
   clearCache: (id, type) => api.post(`/admin/galleries/${id}/clear-cache`, { type }),
+  moveToOrganization: (id, organizationId) => api.post(`/admin/galleries/${id}/move`, { organization_id: organizationId }),
 };
 
 // Client favorites on a proofing gallery (public side).
@@ -206,6 +207,9 @@ export const platformAPI = {
   deleteUser: (id) => api.delete(`/platform/users/${id}`),
   auditLogs: (page = 1, organizationId) => api.get('/platform/audit-logs', { params: { page, organization_id: organizationId || undefined } }),
   resetTwoFactor: (id) => api.post(`/platform/users/${id}/reset-2fa`),
+  addOrgMember: (orgId, userId, role) => api.post(`/platform/organizations/${orgId}/members`, { user_id: userId, role }),
+  updateOrgMember: (orgId, userId, role) => api.put(`/platform/organizations/${orgId}/members/${userId}`, { role }),
+  removeOrgMember: (orgId, userId) => api.delete(`/platform/organizations/${orgId}/members/${userId}`),
   jobs: (params = {}) => api.get('/platform/jobs', { params }),
   retryJob: (id) => api.post(`/platform/jobs/${id}/retry`),
   system: () => api.get('/platform/system'),

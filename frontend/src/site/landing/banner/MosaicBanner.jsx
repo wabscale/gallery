@@ -14,9 +14,10 @@ const AREA_NAMES = ['a', 'b', 'c', 'd', 'e'];
 
 // Each tick swaps one tile (round robin) to a photo not currently on screen.
 const useMosaic = (count, intervalSeconds, reduced) => {
-  const tiles = Math.min(TILES, count);
+  // Every grid area gets a photo; with fewer covers than tiles they repeat.
+  const tiles = TILES;
   const [state, setState] = useState(() => ({
-    shown: Array.from({ length: tiles }, (_, i) => i),
+    shown: Array.from({ length: tiles }, (_, i) => i % count),
     prev: Array(tiles).fill(null),
     tick: 0,
   }));

@@ -29,7 +29,7 @@ const MembersTab = ({ org, onReload }) => {
         </Typography>
         <Button variant="contained" startIcon={<PersonAdd />} onClick={() => setEditing(null)}>Add member</Button>
       </Box>
-      <UserTable users={org.members} loading={false} onEdit={setEditing} onDelete={setDeleting}
+      <UserTable users={org.members} loading={false} onEdit={setEditing} onDelete={setDeleting} onChanged={onReload}
         empty={<EmptyState icon={<Groups />} title="No members yet" subtitle="Add an admin so this organization can manage its own galleries."
           action={<Button variant="outlined" startIcon={<PersonAdd />} onClick={() => setEditing(null)}>Add member</Button>} />} />
       <UserDialog open={editing !== undefined} user={editing} orgs={orgs} lockOrg={org.id} onClose={() => setEditing(undefined)} onSaved={done} />

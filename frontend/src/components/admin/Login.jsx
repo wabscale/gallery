@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import {
   Box, TextField, Button, Typography, Alert, InputAdornment, IconButton, CircularProgress, Avatar,
@@ -6,7 +6,9 @@ import {
 import { alpha } from '@mui/material/styles';
 import { Visibility, VisibilityOff, PersonOutline, LockOutlined, ArrowForward } from '@mui/icons-material';
 import { useAuth } from '../../hooks/useAuth';
-import { siteAPI } from '../../services/api';
+import { authAPI, siteAPI } from '../../services/api';
+import TwoFactorChallenge from './auth/TwoFactorChallenge';
+import TwoFactorSetup from './auth/TwoFactorSetup';
 import { getThemeSpec } from '../../site/themes';
 
 // Branding for the organization behind the current host, so a photographer
@@ -90,10 +92,8 @@ const FormHeader = ({ brand }) => (
   </Box>
 );
 
-const Login = () => {
-  const navigate = useNavigate();
+const PasswordStep = ({ brand, onNext, notice }) => {
   const { login } = useAuth();
-  const brand = useHostBrand();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -104,8 +104,7 @@ const Login = () => {
     setError('');
     setLoading(true);
     try {
-      await login(username.trim(), password);
-      navigate('/admin');
+      onNext(await login(username.trim(), password));
     } catch (err) {
       setError(err.response?.data?.error || 'Could not sign in. Check your connection and try again.');
       setLoading(false);
@@ -113,22 +112,61 @@ const Login = () => {
   };
 
   return (
+    <Box component="form" onSubmit={handleSubmit} noValidate>
+      <FormHeader brand={brand} />
+      {notice && !error && <Alert severity="info" sx={{ mb: 2.5 }}>{notice}</Alert>}
+      {error && <Alert severity="error" sx={{ mb: 2.5 }}>{error}</Alert>}
+      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+        <TextField fullWidth required autoFocus label="Username or email" value={username} autoComplete="username"
+          onChange={(e) => setUsername(e.target.value)} disabled={loading}
+          slotProps={{ input: { startAdornment: <InputAdornment position="start"><PersonOutline fontSize="small" /></InputAdornment> } }} />
+        <PasswordField value={password} onChange={setPassword} disabled={loading} />
+      </Box>
+      <Button type="submit" fullWidth variant="contained" size="large" disabled={loading || !username || !password}
+        endIcon={loading ? <CircularProgress size={18} color="inherit" /> : <ArrowForward />} sx={{ mt: 3, py: 1.25 }}>
+        {loading ? 'Signing in' : 'Sign in'}
+      </Button>
+    </Box>
+  );
+};
+
+// Resume a two-factor step after a reload (the pending sign-in lives server-side).
+const usePendingStep = (setStep) => {
+  const [checked, setChecked] = useState(false);
+  useEffect(() => {
+    authAPI.pending()
+      .then((r) => { if (r.data.status) setStep({ name: r.data.status, username: r.data.username }); })
+      .finally(() => setChecked(true));
+  }, [setStep]);
+  return checked;
+};
+
+const Login = () => {
+  const navigate = useNavigate();
+  const { completeSignIn } = useAuth();
+  const brand = useHostBrand();
+  const [step, setStep] = useState({ name: 'password' });
+  const checked = usePendingStep(setStep);
+
+  const finish = (admin) => {
+    completeSignIn(admin);
+    navigate('/admin');
+  };
+  const restart = useCallback((notice) => setStep({ name: 'password', notice }), []);
+
+  return (
     <Box sx={{ minHeight: '100dvh', display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1.1fr 1fr' } }}>
       <BrandPanel brand={brand} />
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', p: { xs: 3, sm: 6 }, bgcolor: 'background.default', position: 'relative', zIndex: 1 }}>
-        <Box component="form" onSubmit={handleSubmit} sx={{ width: '100%', maxWidth: 380 }} noValidate>
-          <FormHeader brand={brand} />
-          {error && <Alert severity="error" sx={{ mb: 2.5 }}>{error}</Alert>}
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-            <TextField fullWidth required autoFocus label="Username or email" value={username} autoComplete="username"
-              onChange={(e) => setUsername(e.target.value)} disabled={loading}
-              slotProps={{ input: { startAdornment: <InputAdornment position="start"><PersonOutline fontSize="small" /></InputAdornment> } }} />
-            <PasswordField value={password} onChange={setPassword} disabled={loading} />
-          </Box>
-          <Button type="submit" fullWidth variant="contained" size="large" disabled={loading || !username || !password}
-            endIcon={loading ? <CircularProgress size={18} color="inherit" /> : <ArrowForward />} sx={{ mt: 3, py: 1.25 }}>
-            {loading ? 'Signing in' : 'Sign in'}
-          </Button>
+        <Box key={step.name} sx={{ width: '100%', maxWidth: 400, animation: 'stepIn 0.35s ease',
+          '@keyframes stepIn': { from: { opacity: 0, transform: 'translateY(8px)' }, to: { opacity: 1, transform: 'none' } },
+          '@media (prefers-reduced-motion: reduce)': { animation: 'none' } }}>
+          {!checked && <CircularProgress size={28} />}
+          {checked && step.name === 'password' && (
+            <PasswordStep brand={brand} notice={step.notice} onNext={(data) => setStep({ name: data.status, username: data.username })} />
+          )}
+          {checked && step.name === 'two_factor' && <TwoFactorChallenge username={step.username} onSuccess={finish} onRestart={restart} />}
+          {checked && step.name === 'two_factor_setup' && <TwoFactorSetup username={step.username} onSuccess={finish} onRestart={restart} />}
         </Box>
       </Box>
     </Box>

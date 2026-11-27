@@ -63,6 +63,7 @@ const PlatformUsers = () => {
       {error && <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError('')}>{error}</Alert>}
       <Filters filters={filters} set={(patch) => setFilters((f) => ({ ...f, ...patch }))} orgs={orgs} />
       <UserTable users={visible} loading={!users} showOrg onEdit={setEditing} onDelete={setDeleting}
+        onChanged={(u) => { setToast(`Two-factor reset for ${u.username}`); load(); }}
         empty={<EmptyState icon={<SearchOff />} title="No matching users" subtitle="Try a different search or filter." />} />
       <UserDialog open={editing !== undefined} user={editing} orgs={orgs} onClose={() => setEditing(undefined)}
         onSaved={(u) => { setEditing(undefined); setToast(`Saved ${u.username}`); load(); }} />

@@ -39,11 +39,11 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  const login = async (username, password) => {
-    const data = await authService.login(username, password);
-    setUser(data.admin);
-    return data;
-  };
+  // Password step only; the user is signed in once two-factor completes
+  // (see completeSignIn).
+  const login = async (username, password) => authService.login(username, password);
+
+  const completeSignIn = (admin) => setUser(admin);
 
   const logout = async () => {
     await authService.logout();
@@ -51,7 +51,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout, checkAuth }}>
+    <AuthContext.Provider value={{ user, loading, login, completeSignIn, logout, checkAuth }}>
       {children}
     </AuthContext.Provider>
   );

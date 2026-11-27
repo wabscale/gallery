@@ -8,6 +8,7 @@ import { useAuth } from '../../../hooks/useAuth';
 import { useAdminOrg } from '../../../hooks/useAdminOrg';
 import { ListShell, ListHeader, HeaderCell, ListRow, Cell, SkeletonRows, InitialsAvatar, StatusDot, PageHeader } from '../common/DataList';
 import { formatRelative, formatDate } from '../common/format';
+import { TwoFactorBadge } from '../platform/UserTable';
 import MemberDialog, { ROLE_INFO } from './MemberDialog';
 
 const TEMPLATE = {
@@ -33,7 +34,10 @@ const MemberRow = ({ member, isSelf, canManage, onEdit, onDelete }) => (
       <Box sx={{ display: { xs: 'flex', md: 'none' }, gap: 1, mt: 0.5, alignItems: 'center' }}><RoleChip member={member} /></Box>
     </Cell>
     <Cell hideBelow="md"><RoleChip member={member} /></Cell>
-    <Cell hideBelow="md"><StatusDot active={member.is_active} label={member.is_active ? 'Active' : 'Inactive'} /></Cell>
+    <Cell hideBelow="md">
+      <StatusDot active={member.is_active} label={member.is_active ? 'Active' : 'Inactive'} />
+      <Box sx={{ mt: 0.25 }}><TwoFactorBadge user={member} /></Box>
+    </Cell>
     <Cell hideBelow="md">
       <Tooltip title={member.last_login_at ? formatDate(member.last_login_at) : 'Never signed in'} placement="top-start">
         <Typography variant="body2" color="text.secondary" component="span">{member.last_login_at ? formatRelative(member.last_login_at) : 'Never'}</Typography>

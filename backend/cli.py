@@ -1,6 +1,6 @@
 import sys
 from app import create_app, bcrypt
-from app.models import db, Admin
+from app.models import db, Admin, OrganizationMembership
 from app.services.tenancy import default_org
 
 
@@ -25,6 +25,7 @@ def create_admin(username, email, password):
             organization_id=default_org().id,
             role='admin',
         )
+        admin.memberships.append(OrganizationMembership(organization_id=default_org().id, role='admin'))
 
         db.session.add(admin)
         db.session.commit()

@@ -58,6 +58,7 @@ def test_legacy_database_is_upgraded(tmp_path, monkeypatch):
 
             admin = db.session.get(Admin, 1)
             assert admin.is_super_admin and admin.organization_id == org.id
+            assert [(m.organization_id, m.role) for m in admin.memberships] == [(org.id, 'admin')]
 
             gallery = db.session.get(Gallery, 1)
             assert gallery.organization_id == org.id and gallery.lock_cover and not gallery.proofing_enabled
@@ -66,5 +67,5 @@ def test_legacy_database_is_upgraded(tmp_path, monkeypatch):
             indexes = {ix['name']: ix for ix in inspect(db.engine).get_indexes('galleries')}
             assert indexes['uq_gallery_org_slug']['unique']
             assert not indexes['ix_galleries_slug']['unique']
-            assert SchemaMigration.query.count() == 8
+            assert SchemaMigration.query.count() == 9
             db.session.remove()

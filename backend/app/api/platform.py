@@ -4,12 +4,13 @@ import shutil
 from flask import Blueprint, request, jsonify, current_app
 from flask_login import current_user, logout_user
 from app import cache
-from app.models import db, Admin, AuditLog, Organization, OrganizationDomain
+from app.models import db, Admin, AuditLog, Organization, OrganizationDomain, OrganizationMembership
 from app.api.org_admin import org_payload, apply_org_profile
 from app.services.analytics import platform_analytics, org_analytics
 from app.services import notifications
 from app.services.members import (
     MemberError, serialize_member, create_member, update_member, delete_member, reset_two_factor,
+    add_membership, remove_from_org,
 )
 from app.services.org_assets import AssetError, save_asset, remove_asset
 from app.services.org_settings import THEMES, clean_settings, normalize_domain, is_valid_domain
@@ -89,7 +90,7 @@ def get_organization_analytics(org_id):
 @super_admin_required
 def list_organizations():
     orgs = Organization.query.order_by(Organization.is_default.desc(), Organization.name).all()
-    return jsonify([org_payload(o) | {'members': o.members.count()} for o in orgs]), 200
+    return jsonify([org_payload(o) | {'members': o.memberships.count()} for o in orgs]), 200
 
 
 def _create_org(data):
@@ -140,8 +141,8 @@ def create_organization():
 @super_admin_required
 def get_organization(org_id):
     org = _org_or_404(org_id)
-    members = org.members.order_by(Admin.created_at.desc()).all()
-    return jsonify(org_payload(org) | {'members': [serialize_member(m) for m in members]}), 200
+    members = [m.admin for m in org.memberships.order_by(OrganizationMembership.created_at.desc()).all()]
+    return jsonify(org_payload(org) | {'members': [serialize_member(m, org.id) for m in members]}), 200
 
 
 def _apply_platform_fields(org, data):
@@ -196,12 +197,15 @@ def delete_organization(org_id):
 
     gallery_root = current_app.config['GALLERY_DATA_PATH']
     gallery_dirs = [os.path.join(gallery_root, str(g.id)) for g in org.galleries.all()]
-    for member in org.members.all():
-        if member.is_super_admin:
-            member.organization_id = None
-        else:
-            # Hand their galleries' ownership to the acting super admin before removal.
+    for membership in org.memberships.all():
+        member = membership.admin
+        member.memberships.remove(membership)
+        # Accounts that belong nowhere else go with the organization.
+        if not member.memberships and not member.is_super_admin and member.id != current_user.id:
             delete_member(member)
+        elif member.organization_id == org.id:
+            member.organization_id = member.memberships[0].organization_id if member.memberships else None
+    db.session.flush()
     db.session.delete(org)
     db.session.commit()
 
@@ -284,14 +288,20 @@ def list_users():
 @audit_log('create', 'admin')
 def create_user():
     data = request.get_json() or {}
-    org_id = data.get('organization_id')
-    if org_id and not db.session.get(Organization, org_id):
+    memberships = data.get('memberships') or (
+        [{'organization_id': data['organization_id'], 'role': data.get('role')}] if data.get('organization_id') else [])
+    if any(not db.session.get(Organization, m.get('organization_id') or 0) for m in memberships):
         return jsonify({'error': 'Organization not found'}), 404
-    if not org_id and not data.get('is_super_admin'):
+    if not memberships and not data.get('is_super_admin'):
         return jsonify({'error': 'Choose an organization or make the user a super admin'}), 400
+    first = memberships[0] if memberships else {}
     try:
-        user = create_member(org_id, data, allow_super=True)
+        user = create_member(first.get('organization_id'), {**data, 'role': first.get('role')}, allow_super=True)
+        for extra in memberships[1:]:
+            add_membership(user, extra['organization_id'], extra.get('role'))
+        db.session.commit()
     except MemberError as e:
+        db.session.rollback()
         return jsonify({'error': str(e)}), e.status
     return jsonify(serialize_member(user)), 201
 
@@ -306,10 +316,51 @@ def update_user(user_id):
     except MemberError as e:
         db.session.rollback()
         return jsonify({'error': str(e)}), e.status
-    if not user.is_super_admin and not user.organization_id:
-        db.session.rollback()
-        return jsonify({'error': 'Regular users must belong to an organization'}), 400
     return jsonify(serialize_member(user)), 200
+
+
+# -- organization memberships ------------------------------------------------
+
+@bp.route('/organizations/<int:org_id>/members', methods=['POST'])
+@super_admin_required
+@audit_log('add_member', 'organization')
+def add_org_member(org_id):
+    """Add an existing account to an organization."""
+    org = _org_or_404(org_id)
+    data = request.get_json() or {}
+    user = Admin.query.get_or_404(data.get('user_id'))
+    try:
+        add_membership(user, org.id, data.get('role'))
+    except MemberError as e:
+        return jsonify({'error': str(e)}), e.status
+    db.session.commit()
+    notifications.access_changed(user, [(org.name, f'Added as {user.role_in(org.id)}')], current_user)
+    return jsonify(serialize_member(user, org.id)), 201
+
+
+@bp.route('/organizations/<int:org_id>/members/<int:user_id>', methods=['PUT'])
+@super_admin_required
+@audit_log('update_member', 'organization')
+def update_org_member(org_id, user_id):
+    user = Admin.query.get_or_404(user_id)
+    try:
+        update_member(user, {'role': (request.get_json() or {}).get('role')}, org_id=org_id)
+    except MemberError as e:
+        db.session.rollback()
+        return jsonify({'error': str(e)}), e.status
+    return jsonify(serialize_member(user, org_id)), 200
+
+
+@bp.route('/organizations/<int:org_id>/members/<int:user_id>', methods=['DELETE'])
+@super_admin_required
+@audit_log('remove_member', 'organization')
+def remove_org_member(org_id, user_id):
+    try:
+        deleted = remove_from_org(Admin.query.get_or_404(user_id), org_id)
+    except MemberError as e:
+        db.session.rollback()
+        return jsonify({'error': str(e)}), e.status
+    return jsonify({'account_deleted': deleted}), 200
 
 
 @bp.route('/users/<int:user_id>/reset-2fa', methods=['POST'])

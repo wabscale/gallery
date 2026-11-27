@@ -11,7 +11,7 @@ _DATA = tempfile.mkdtemp(prefix='gallery-test-')
 os.environ['GALLERY_TEST_DATA'] = _DATA
 
 from app import create_app, bcrypt  # noqa: E402
-from app.models import db, Admin, Organization, OrganizationDomain, Gallery  # noqa: E402
+from app.models import db, Admin, Organization, OrganizationDomain, OrganizationMembership, Gallery  # noqa: E402
 
 
 @pytest.fixture
@@ -35,6 +35,8 @@ def make_admin(username, org=None, super_admin=False, role='admin', password='pa
                   password_hash=bcrypt.generate_password_hash(password).decode('utf-8'),
                   organization_id=org.id if org else None, is_super_admin=super_admin, role=role,
                   totp_secret=pyotp.random_base32() if two_factor else None, totp_enabled=two_factor)
+    if org:
+        admin.memberships.append(OrganizationMembership(organization_id=org.id, role=role))
     db.session.add(admin)
     db.session.commit()
     return admin

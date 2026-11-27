@@ -4,10 +4,10 @@ from datetime import datetime
 from flask import Blueprint, request, jsonify, session, current_app
 from flask_login import login_user, logout_user, current_user
 from app import bcrypt
-from app.models import db, Admin, Organization
+from app.models import db, Admin
 from app.services import notifications, two_factor
 from app.services.tasks import kv_get, kv_set, kv_pop
-from app.services.tenancy import admin_org, org_summary
+from app.services.tenancy import admin_org, org_summary, available_orgs
 from app.utils.decorators import admin_required
 from app.utils.helpers import to_utc_iso
 
@@ -15,15 +15,20 @@ bp = Blueprint('admin', __name__, url_prefix='/api/auth')
 
 
 def me_payload(admin):
+    org = admin_org() if (admin.is_super_admin or admin.memberships) else None
+    role = admin.role_in(org.id) if org else None
     return {
         'id': admin.id,
         'username': admin.username,
         'email': admin.email,
-        'role': admin.role,
+        # Role and admin rights in the organization currently selected in
+        # the admin panel (X-Org-Context); they differ per organization.
+        'role': role,
         'is_super_admin': admin.is_super_admin,
-        'is_org_admin': admin.is_org_admin,
+        'is_org_admin': role == 'admin',
         'two_factor_enabled': admin.totp_enabled,
-        'organization': org_summary(admin.organization),
+        'organization': org_summary(org),
+        'organizations': [{**org_summary(m.organization), 'role': m.role} for m in admin.memberships],
         'created_at': to_utc_iso(admin.created_at),
     }
 
@@ -32,10 +37,11 @@ def _account_error(admin):
     if not admin.is_active:
         return 'Account is inactive'
     if not admin.is_super_admin:
-        if admin.organization is None:
-            return 'Account is not assigned to an organization'
-        if not admin.organization.is_active:
-            return 'This organization is suspended. Contact the site administrator.'
+        orgs = [m.organization for m in admin.memberships]
+        if not orgs:
+            return 'Account is not a member of any organization'
+        if not any(o.is_active for o in orgs):
+            return 'Your organization is suspended. Contact the site administrator.'
     return None
 
 
@@ -184,11 +190,8 @@ def get_current_admin():
 @admin_required
 def get_context():
     """The organization the admin is working in, plus the ones they can switch to."""
-    if current_user.is_super_admin:
-        available = Organization.query.order_by(Organization.is_default.desc(), Organization.name).all()
-    else:
-        available = [current_user.organization]
+    current = admin_org()
     return jsonify({
-        'current': org_summary(admin_org()),
-        'available': [org_summary(o) for o in available],
+        'current': {**org_summary(current), 'role': current_user.role_in(current.id)},
+        'available': [{**org_summary(o), 'role': current_user.role_in(o.id)} for o in available_orgs(current_user)],
     }), 200

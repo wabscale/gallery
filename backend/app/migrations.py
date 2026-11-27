@@ -231,6 +231,16 @@ def add_security_and_jobs_columns():
     _add_columns('organizations', {'quota_alert_level': 'INTEGER NOT NULL DEFAULT 0'})
 
 
+def seed_memberships():
+    """Each account's single organization and role becomes its first membership."""
+    db.session.execute(text(
+        'INSERT INTO organization_memberships (admin_id, organization_id, role, created_at) '
+        'SELECT a.id, a.organization_id, a.role, a.created_at FROM admins a '
+        'WHERE a.organization_id IS NOT NULL AND NOT EXISTS ('
+        '  SELECT 1 FROM organization_memberships m WHERE m.admin_id = a.id AND m.organization_id = a.organization_id)'))
+    db.session.commit()
+
+
 # Append only. Ids are stored in schema_migrations, so never rename one.
 # Steps must not query models through the ORM for tables that a *later* step
 # alters: the model already has the new columns, the database doesn't yet.
@@ -243,6 +253,7 @@ MIGRATIONS = [
     ('0006_organization_foreign_keys', enforce_organization_foreign_keys),
     ('0007_gallery_proofing', add_proofing_columns),
     ('0008_two_factor_notifications_jobs', add_security_and_jobs_columns),
+    ('0009_organization_memberships', seed_memberships),
 ]
 
 

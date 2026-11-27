@@ -26,9 +26,9 @@ def get_account():
     return jsonify({
         'username': admin.username,
         'email': admin.email,
-        'role': admin.role,
         'is_super_admin': admin.is_super_admin,
-        'organization_name': admin.organization.name if admin.organization else None,
+        'organizations': [{'id': m.organization_id, 'name': m.organization.name, 'role': m.role}
+                          for m in admin.memberships],
         'two_factor': {
             'enabled': admin.totp_enabled,
             'enabled_at': to_utc_iso(admin.totp_enabled_at),

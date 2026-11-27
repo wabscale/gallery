@@ -61,20 +61,35 @@ def _json_abort(payload, status):
     return response
 
 
+def _member_orgs(admin):
+    """Organizations the account belongs to, active ones first, home first."""
+    orgs = [m.organization for m in admin.memberships]
+    return sorted(orgs, key=lambda o: (not o.is_active, o.id != admin.organization_id, o.name.lower()))
+
+
+def available_orgs(admin):
+    if admin.is_super_admin:
+        return Organization.query.order_by(Organization.is_default.desc(), Organization.name).all()
+    return _member_orgs(admin)
+
+
 def admin_org():
-    """Organization an authenticated admin is currently working in."""
+    """Organization an authenticated admin is currently working in.
+
+    The admin panel sends the chosen organization as X-Org-Context. Super
+    admins may pick any organization; everyone else only one they belong to.
+    """
     if 'admin_org' in g:
         return g.admin_org
-    org = None
+    requested = request.headers.get('X-Org-Context', type=int)
     if current_user.is_super_admin:
-        requested = request.headers.get('X-Org-Context', type=int)
-        if requested:
-            org = db.session.get(Organization, requested)
-        org = org or current_user.organization or default_org()
+        org = (db.session.get(Organization, requested) if requested else None) \
+            or current_user.organization or default_org()
     else:
-        org = current_user.organization
+        orgs = _member_orgs(current_user)
+        org = next((o for o in orgs if o.id == requested), None) or (orgs[0] if orgs else None)
     if org is None:
-        abort(_json_abort({'error': 'No organization selected'}, 400))
+        abort(_json_abort({'error': 'You are not a member of any organization'}, 403))
     g.admin_org = org
     return org
 
@@ -82,7 +97,7 @@ def admin_org():
 def can_manage_gallery(gallery):
     if not current_user.is_authenticated or not current_user.is_active:
         return False
-    return current_user.is_super_admin or current_user.organization_id == gallery.organization_id
+    return current_user.role_in(gallery.organization_id) is not None
 
 
 def org_gallery_or_404(gallery_id):

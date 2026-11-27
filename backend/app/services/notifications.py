@@ -8,7 +8,7 @@ from datetime import datetime
 
 from flask import request
 
-from app.models import db, Admin, Organization
+from app.models import db, Admin, Organization, OrganizationMembership
 from app.services.email_render import admin_link, public_site_link, absolute
 from app.services.mailer import send_email
 from app.services.org_settings import resolve_settings
@@ -30,7 +30,8 @@ def resolved_prefs(admin):
 
 
 def _members(org, pref):
-    members = Admin.query.filter_by(organization_id=org.id, is_active=True).all()
+    members = Admin.query.join(OrganizationMembership, OrganizationMembership.admin_id == Admin.id)\
+        .filter(OrganizationMembership.organization_id == org.id, Admin.is_active.is_(True)).all()
     return [m for m in members if resolved_prefs(m)[pref]]
 
 
@@ -109,10 +110,9 @@ def password_changed(admin, actor=None):
     }, admin.organization)
 
 
-def account_created(admin, actor):
-    org = admin.organization
+def account_created(admin, actor, org=None):
     place = org.name if org else 'the platform'
-    role = 'super admin' if admin.is_super_admin else admin.role
+    role = 'super admin' if admin.is_super_admin else (admin.role_in(org.id) if org else 'admin')
     send_email(admin.email, {
         'subject': f"You've been added to {place}", 'eyebrow': 'Welcome',
         'heading': f'Welcome to {place}',

@@ -4,9 +4,9 @@ organization through the X-Org-Context header (see tenancy.admin_org)."""
 from flask import Blueprint, request, jsonify
 from flask_login import current_user
 from app import cache
-from app.models import db, Admin, AuditLog, Inquiry, Gallery
+from app.models import db, Admin, AuditLog, Inquiry, Gallery, OrganizationMembership
 from app.services.analytics import org_analytics
-from app.services.members import MemberError, serialize_member, create_member, update_member, delete_member
+from app.services.members import MemberError, serialize_member, create_member, update_member, remove_from_org
 from app.services.org_assets import AssetError, save_asset, remove_asset
 from app.services.org_settings import THEMES, clean_settings, clean_accent, resolve_settings
 from app.services.tenancy import admin_org, asset_url, org_summary, public_site_url, ASSET_KINDS
@@ -104,14 +104,17 @@ def delete_org_asset(kind):
 # -- team ------------------------------------------------------------------
 
 def _member_or_404(user_id):
-    return Admin.query.filter_by(id=user_id, organization_id=admin_org().id).first_or_404()
+    return Admin.query.join(OrganizationMembership, OrganizationMembership.admin_id == Admin.id)\
+        .filter(Admin.id == user_id, OrganizationMembership.organization_id == admin_org().id).first_or_404()
 
 
 @bp.route('/members', methods=['GET'])
 @admin_required
 def list_members():
-    members = Admin.query.filter_by(organization_id=admin_org().id).order_by(Admin.created_at.desc()).all()
-    return jsonify([serialize_member(m) for m in members]), 200
+    org_id = admin_org().id
+    members = Admin.query.join(OrganizationMembership, OrganizationMembership.admin_id == Admin.id)\
+        .filter(OrganizationMembership.organization_id == org_id).order_by(Admin.created_at.desc()).all()
+    return jsonify([serialize_member(m, org_id) for m in members]), 200
 
 
 @bp.route('/members', methods=['POST'])
@@ -122,7 +125,7 @@ def create_org_member():
         member = create_member(admin_org().id, request.get_json() or {})
     except MemberError as e:
         return jsonify({'error': str(e)}), e.status
-    return jsonify(serialize_member(member)), 201
+    return jsonify(serialize_member(member, admin_org().id)), 201
 
 
 @bp.route('/members/<int:user_id>', methods=['PUT'])
@@ -133,11 +136,11 @@ def update_org_member(user_id):
     if member.is_super_admin and not current_user.is_super_admin:
         return jsonify({'error': 'Super admin accounts can only be changed by a super admin'}), 403
     try:
-        update_member(member, request.get_json() or {})
+        update_member(member, request.get_json() or {}, org_id=admin_org().id)
     except MemberError as e:
         db.session.rollback()
         return jsonify({'error': str(e)}), e.status
-    return jsonify(serialize_member(member)), 200
+    return jsonify(serialize_member(member, admin_org().id)), 200
 
 
 @bp.route('/members/<int:user_id>', methods=['DELETE'])
@@ -148,10 +151,12 @@ def delete_org_member(user_id):
     if member.is_super_admin and not current_user.is_super_admin:
         return jsonify({'error': 'Super admin accounts can only be removed by a super admin'}), 403
     try:
-        delete_member(member)
+        deleted = remove_from_org(member, admin_org().id)
     except MemberError as e:
+        db.session.rollback()
         return jsonify({'error': str(e)}), e.status
-    return jsonify({'message': 'User deleted successfully'}), 200
+    return jsonify({'message': 'Account deleted' if deleted else 'Removed from this organization',
+                    'account_deleted': deleted}), 200
 
 
 # -- inquiries -------------------------------------------------------------

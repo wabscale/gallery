@@ -6,11 +6,12 @@ from flask import Blueprint, request, jsonify
 from flask_login import current_user
 from sqlalchemy.orm import joinedload
 from app import bcrypt, cache
-from app.models import db, Gallery, GalleryCredit, GalleryAccessLog, ProofingSelection
+from app.models import db, Gallery, GalleryCredit, GalleryAccessLog, JobRun, Organization, PageView, ProofingSelection
 from app.services.gallery_access import (
     apply_image_sort, serialize_credits, set_credits, gallery_dir, share_url, public_url,
 )
-from app.services.org_settings import THEMES
+from app.services.audit_logger import log_action
+from app.services.org_settings import THEMES, clean_settings, resolve_settings
 from app.services.tenancy import admin_org, org_gallery_or_404
 from app.utils.decorators import admin_required, audit_log
 from app.utils.helpers import slugify, to_utc_iso
@@ -211,6 +212,49 @@ def delete_gallery(id):
     db.session.commit()
     cache.clear()
     return jsonify({'message': 'Gallery deleted successfully'}), 200
+
+
+def _free_slug(org_id, slug):
+    candidate, n = slug, 2
+    while _slug_taken(org_id, candidate):
+        candidate, n = f'{slug}-{n}', n + 1
+    return candidate
+
+
+def _move_related(gallery, target):
+    """History and ownership follow the gallery into its new organization."""
+    PageView.query.filter_by(gallery_id=gallery.id).update({'organization_id': target.id})
+    JobRun.query.filter_by(gallery_id=gallery.id).update({'organization_id': target.id})
+    if gallery.owner_id and (gallery.owner is None or gallery.owner.role_in(target.id) is None):
+        gallery.owner_id = current_user.id
+    source = gallery.organization
+    settings = resolve_settings(source.settings)
+    if gallery.id in settings['banner']['gallery_ids']:
+        banner = {**settings['banner'], 'gallery_ids': [i for i in settings['banner']['gallery_ids'] if i != gallery.id]}
+        source.settings = clean_settings({'banner': banner}, source.settings)
+
+
+@bp.route('/<int:id>/move', methods=['POST'])
+@admin_required
+@audit_log('move_out', 'gallery')
+def move_gallery(id):
+    """Move a gallery to another organization the user administers."""
+    gallery = org_gallery_or_404(id)
+    target = db.session.get(Organization, (request.get_json() or {}).get('organization_id') or 0)
+    if target is None or target.id == gallery.organization_id:
+        return jsonify({'error': 'Choose a different organization'}), 400
+    if not (current_user.is_admin_of(gallery.organization_id) and current_user.is_admin_of(target.id)):
+        return jsonify({'error': 'You need admin access to both organizations to move a gallery'}), 403
+
+    _move_related(gallery, target)
+    gallery.slug = _free_slug(target.id, gallery.slug)
+    gallery.organization_id = target.id
+    db.session.commit()
+    log_action(admin_id=current_user.id, action='move_in', resource_type='gallery', resource_id=gallery.id,
+               details={'from_organization_id': admin_org().id}, ip_address=request.remote_addr,
+               organization_id=target.id)
+    cache.clear()
+    return jsonify({**_summary(gallery), 'organization': {'id': target.id, 'name': target.name}}), 200
 
 
 @bp.route('/<int:id>/clear-cache', methods=['POST'])

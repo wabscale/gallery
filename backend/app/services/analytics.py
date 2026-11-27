@@ -12,7 +12,7 @@ from urllib.parse import urlparse
 from flask import current_app, request
 from sqlalchemy import func
 
-from app.models import db, PageView, Gallery, Image, GalleryAccessLog, Inquiry, Organization, Admin
+from app.models import db, PageView, Gallery, Image, GalleryAccessLog, Inquiry, Organization, Admin, OrganizationMembership
 from app.services.tenancy import asset_url
 from app.utils.helpers import to_local, to_utc_iso
 
@@ -207,7 +207,7 @@ def _org_inventory(org):
     return {
         'galleries': galleries.count(),
         'public_galleries': galleries.filter_by(is_public=True).count(),
-        'members': Admin.query.filter_by(organization_id=org.id).count(),
+        'members': OrganizationMembership.query.filter_by(organization_id=org.id).count(),
         'quota_bytes': org.storage_quota_mb * 1024 * 1024 if org.storage_quota_mb else None,
         **storage,
     }
@@ -246,8 +246,8 @@ def _org_rows(orgs, current, previous, day_keys, tz, uploads_by_org):
     storage = _storage_totals()
     gallery_counts = dict(db.session.query(Gallery.organization_id, func.count(Gallery.id))
                           .group_by(Gallery.organization_id).all())
-    member_counts = dict(db.session.query(Admin.organization_id, func.count(Admin.id))
-                         .group_by(Admin.organization_id).all())
+    member_counts = dict(db.session.query(OrganizationMembership.organization_id, func.count(OrganizationMembership.id))
+                         .group_by(OrganizationMembership.organization_id).all())
     by_org_current, by_org_previous = defaultdict(list), defaultdict(list)
     for r in current:
         by_org_current[r.organization_id].append(r)

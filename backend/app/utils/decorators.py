@@ -2,6 +2,7 @@ from functools import wraps
 from flask import request, jsonify, g
 from flask_login import current_user
 from app.services.audit_logger import log_action
+from app.services.tenancy import admin_org
 
 
 def _auth_error():
@@ -11,10 +12,9 @@ def _auth_error():
     if not current_user.is_active:
         return jsonify({'error': 'Account is inactive'}), 403
     if not current_user.is_super_admin:
-        org = current_user.organization
-        if org is None:
-            return jsonify({'error': 'Account is not assigned to an organization'}), 403
-        if not org.is_active:
+        if not current_user.memberships:
+            return jsonify({'error': 'Account is not a member of any organization'}), 403
+        if not admin_org().is_active:
             return jsonify({'error': 'Organization is suspended', 'org_inactive': True}), 403
     return None
 
@@ -37,7 +37,7 @@ def org_admin_required(f):
         error = _auth_error()
         if error:
             return error
-        if not current_user.is_org_admin:
+        if not current_user.is_admin_of(admin_org().id):
             return jsonify({'error': 'Organization admin access required'}), 403
         return f(*args, **kwargs)
     return decorated_function

@@ -30,7 +30,11 @@ class Organization(db.Model):
     domains = db.relationship('OrganizationDomain', backref='organization', cascade='all, delete-orphan',
                               order_by='OrganizationDomain.id')
     galleries = db.relationship('Gallery', backref='organization', lazy='dynamic', cascade='all, delete-orphan')
-    members = db.relationship('Admin', backref='organization', lazy='dynamic')
+    # Home organization of an account (its default context); access itself
+    # comes from memberships.
+    home_members = db.relationship('Admin', backref='organization', lazy='dynamic')
+    memberships = db.relationship('OrganizationMembership', backref='organization', lazy='dynamic',
+                                  cascade='all, delete-orphan')
     page_views = db.relationship('PageView', lazy='dynamic', cascade='all, delete-orphan')
     inquiries = db.relationship('Inquiry', lazy='dynamic', cascade='all, delete-orphan')
 
@@ -85,18 +89,43 @@ class Admin(UserMixin, db.Model):
     # take the galleries with it; the user API reassigns ownership first.
     galleries = db.relationship('Gallery', backref='owner', lazy='dynamic')
     audit_logs = db.relationship('AuditLog', backref='admin', lazy='dynamic', cascade='all, delete-orphan')
+    memberships = db.relationship('OrganizationMembership', backref='admin', cascade='all, delete-orphan',
+                                  order_by='OrganizationMembership.id')
 
     def __repr__(self):
         return f'<Admin {self.username}>'
 
-    @property
-    def is_org_admin(self):
-        return self.is_super_admin or self.role == 'admin'
+    def membership_in(self, org_id):
+        return next((m for m in self.memberships if m.organization_id == org_id), None)
+
+    def role_in(self, org_id):
+        """'admin', 'editor' or None. Super admins act as admins everywhere."""
+        if self.is_super_admin:
+            return 'admin'
+        membership = self.membership_in(org_id)
+        return membership.role if membership else None
+
+    def is_admin_of(self, org_id):
+        return self.role_in(org_id) == 'admin'
 
     def get_id(self):
         # Flask-Login stores this in the session and remember cookie, so a
         # rotated session_token invalidates every existing login.
         return f'{self.id}:{self.session_token}'
+
+
+class OrganizationMembership(db.Model):
+    """An account's role in one organization; an account can belong to several."""
+    __tablename__ = 'organization_memberships'
+    __table_args__ = (db.UniqueConstraint('admin_id', 'organization_id', name='uq_membership_admin_org'),)
+
+    ROLES = ('admin', 'editor')
+
+    id = db.Column(db.Integer, primary_key=True)
+    admin_id = db.Column(db.Integer, db.ForeignKey('admins.id'), nullable=False, index=True)
+    organization_id = db.Column(db.Integer, db.ForeignKey('organizations.id'), nullable=False, index=True)
+    role = db.Column(db.String(20), default='admin', nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
 
 
 class Gallery(db.Model):

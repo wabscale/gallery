@@ -1,6 +1,8 @@
+import { useState } from 'react';
 import { Box, Chip, LinearProgress, Typography, ButtonBase, TextField, InputAdornment } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import { Check } from '@mui/icons-material';
+import LivePreview from '../site/LivePreview';
 import { SITE_THEMES, THEME_IDS } from '../../../site/themes';
 import { formatBytes } from '../charts';
 
@@ -65,8 +67,9 @@ const ThemeSwatch = ({ spec, accent }) => (
   </Box>
 );
 
-export const ThemePicker = ({ value, onChange, accent }) => (
-  <Box role="radiogroup" aria-label="Site theme" sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, 1fr)', sm: 'repeat(5, 1fr)' }, gap: 1.25 }}>
+export const ThemePicker = ({ value, onChange, accent, onPreview }) => (
+  <Box role="radiogroup" aria-label="Site theme" onMouseLeave={() => onPreview?.(null)}
+    sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, 1fr)', sm: 'repeat(4, 1fr)' }, gap: 1.25 }}>
     {THEME_IDS.map((id) => {
       const spec = SITE_THEMES[id];
       const selected = value === id;
@@ -76,6 +79,8 @@ export const ThemePicker = ({ value, onChange, accent }) => (
           role="radio"
           aria-checked={selected}
           onClick={() => onChange(id)}
+          onMouseEnter={() => onPreview?.(id)}
+          onFocus={() => onPreview?.(id)}
           title={spec.description}
           sx={{
             position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: 0.75, p: 1,
@@ -129,3 +134,21 @@ export const MetaItem = ({ icon, children }) => (
     <Typography variant="body2" color="text.secondary" noWrap>{children}</Typography>
   </Box>
 );
+
+
+// Theme choices with a live preview of a site underneath. `slug` is the
+// organization whose site is shown; `note` explains when it is a sample.
+export const ThemePickerWithPreview = ({ value, onChange, accent, slug, note }) => {
+  const [hovered, setHovered] = useState(null);
+  return (
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+      <ThemePicker value={value} onChange={onChange} accent={accent} onPreview={setHovered} />
+      {slug && (
+        <Box sx={{ display: { xs: 'none', sm: 'block' } }}>
+          <LivePreview slug={slug} themeId={hovered || value} accent={accent || null} hovering={!!hovered && hovered !== value}
+            height={700} note={note} />
+        </Box>
+      )}
+    </Box>
+  );
+};

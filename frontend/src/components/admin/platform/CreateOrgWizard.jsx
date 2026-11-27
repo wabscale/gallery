@@ -5,7 +5,8 @@ import {
 } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import { Add, Close, Dns, InfoOutlined } from '@mui/icons-material';
-import { ThemePicker, AccentField, slugify, themeLabel } from './shared';
+import { ThemePickerWithPreview, AccentField, slugify, themeLabel } from './shared';
+import { useAdminOrg } from '../../../hooks/useAdminOrg';
 
 const STEPS = ['Identity', 'Domain', 'Look', 'First admin', 'Review'];
 
@@ -68,13 +69,24 @@ const DomainStep = ({ form, set }) => {
   );
 };
 
-const LookStep = ({ form, set }) => (
+// The new organization has no content yet, so the preview borrows the
+// default organization's site as a sample.
+const useSampleSite = () => {
+  const { available } = useAdminOrg();
+  return available.find((o) => o.is_default) || available[0];
+};
+
+const LookStep = ({ form, set }) => {
+  const sample = useSampleSite();
+  return (
   <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}>
     <Typography variant="body2" color="text.secondary">Pick the starting look for the public site. Admins can change it any time.</Typography>
-    <ThemePicker value={form.theme} onChange={(theme) => set({ theme })} accent={form.accent_color} />
+    <ThemePickerWithPreview value={form.theme} onChange={(theme) => set({ theme })} accent={form.accent_color} slug={sample?.slug}
+      note={sample ? `Sample preview using ${sample.name}'s photos and text. Hover a theme to try it.` : undefined} />
     <AccentField value={form.accent_color} onChange={(accent_color) => set({ accent_color })} />
   </Box>
-);
+  );
+};
 
 const AdminStep = ({ form, set }) => {
   const update = (patch) => set({ admin: { ...form.admin, ...patch } });

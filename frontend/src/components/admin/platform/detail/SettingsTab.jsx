@@ -3,7 +3,7 @@ import { Box, Grid, TextField, Button, Alert, InputAdornment, Typography } from 
 import { Badge, Palette, Storage, Star, Save } from '@mui/icons-material';
 import { platformAPI } from '../../../../services/api';
 import { SectionCard, SwitchRow } from '../../details/fields';
-import { ThemePicker, AccentField, QuotaMeter, slugify, errorText } from '../shared';
+import { ThemePickerWithPreview, AccentField, QuotaMeter, slugify, errorText } from '../shared';
 
 const toForm = (org) => ({
   name: org.name, slug: org.slug, tagline: org.tagline || '', contact_email: org.contact_email || '',
@@ -90,7 +90,8 @@ const SettingsTab = ({ org, onUpdate }) => {
           <IdentityCard form={form} set={set} org={org} />
           <SectionCard icon={<Palette />} title="Look" subtitle="Default public theme and accent">
             <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}>
-              <ThemePicker value={form.theme} onChange={(theme) => set({ theme })} accent={form.accent_color} />
+              <ThemePickerWithPreview value={form.theme} onChange={(theme) => set({ theme })} accent={form.accent_color} slug={org.slug}
+                note="Hover a theme to preview it on this organization's site. Save to apply." />
               <AccentField value={form.accent_color} onChange={(accent_color) => set({ accent_color })} />
             </Box>
           </SectionCard>

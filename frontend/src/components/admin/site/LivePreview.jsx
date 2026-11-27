@@ -39,20 +39,20 @@ const Badge = ({ spec, hovering }) => (
   </Box>
 );
 
-// Live, scaled-down copy of the organization's landing page that re-themes
-// instantly as the admin hovers theme cards.
-const LivePreview = ({ org, themeId, hovering }) => {
+// Live, scaled-down copy of an organization's landing page that re-themes
+// instantly as the admin hovers theme choices.
+const LivePreview = ({ slug, themeId, accent, hovering, note, height = VIRTUAL_HEIGHT }) => {
   const frameRef = useRef(null);
   const [boxRef, width] = useMeasure();
   const [loaded, setLoaded] = useState(false);
   const scale = width ? width / VIRTUAL_WIDTH : 0;
   const spec = getThemeSpec(themeId);
-  useThemeMessenger(frameRef, themeId, org.accent_color);
+  useThemeMessenger(frameRef, themeId, accent);
 
   return (
     <Box>
       <Box ref={boxRef} sx={{
-        position: 'relative', height: VIRTUAL_HEIGHT * scale || 320, borderRadius: 2.5, overflow: 'hidden',
+        position: 'relative', height: height * scale || 320, borderRadius: 2.5, overflow: 'hidden',
         border: '1px solid', borderColor: hovering ? 'primary.main' : 'divider', bgcolor: spec.background,
         boxShadow: (t) => (hovering ? `0 0 0 4px ${alpha(t.palette.primary.main, 0.15)}` : '0 12px 40px rgba(0,0,0,0.25)'),
         transition: 'border-color 0.2s, box-shadow 0.2s, background-color 0.3s',
@@ -60,7 +60,7 @@ const LivePreview = ({ org, themeId, hovering }) => {
         <Badge spec={spec} hovering={hovering} />
         {!loaded && <Skeleton variant="rectangular" sx={{ position: 'absolute', inset: 0, height: '100%' }} />}
         {width > 0 && (
-          <Box component="iframe" ref={frameRef} title="Live site preview" src={`/o/${org.slug}/?preview=1`}
+          <Box component="iframe" ref={frameRef} title="Live site preview" src={`/o/${slug}/?preview=1`}
             onLoad={() => setLoaded(true)} tabIndex={-1}
             sx={{ position: 'absolute', top: 0, left: 0, width: VIRTUAL_WIDTH, height: VIRTUAL_HEIGHT, border: 0,
               transform: `scale(${scale})`, transformOrigin: '0 0', opacity: loaded ? 1 : 0, transition: 'opacity 0.3s' }} />
@@ -68,7 +68,7 @@ const LivePreview = ({ org, themeId, hovering }) => {
       </Box>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 1.25, color: 'text.secondary' }}>
         <Visibility sx={{ fontSize: 16 }} />
-        <Typography variant="caption">Hover a theme to preview it on your site. Click to apply. You can scroll inside the preview.</Typography>
+        <Typography variant="caption">{note || 'Hover a theme to preview it on your site. Click to apply. You can scroll inside the preview.'}</Typography>
       </Box>
     </Box>
   );

@@ -68,7 +68,7 @@ const ThemeTab = ({ org, editor }) => {
           ))}
         </Box>
         <Box sx={{ position: { lg: 'sticky' }, top: { lg: 24 }, order: { xs: 1, lg: 2 }, display: { xs: 'none', md: 'block' } }}>
-          <LivePreview org={org} themeId={previewId} hovering={!!hovered && hovered !== org.theme} />
+          <LivePreview slug={org.slug} accent={org.accent_color} themeId={previewId} hovering={!!hovered && hovered !== org.theme} />
         </Box>
       </Box>
     </Box>

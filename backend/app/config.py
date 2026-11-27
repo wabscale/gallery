@@ -29,6 +29,14 @@ class Config:
     GALLERY_DATA_PATH = '/app/data/galleries'
     TEMP_UPLOAD_PATH = '/app/data/temp'
     ZIP_OUTPUT_PATH = '/app/data/zips'
+    ORG_DATA_PATH = '/app/data/orgs'
+
+    # The deployment's main domain. Its routes come from the compose labels;
+    # every other organization domain is published to Traefik through a
+    # generated file-provider config in TRAEFIK_DYNAMIC_DIR (empty disables).
+    PRIMARY_DOMAIN = os.environ.get('DOMAIN', '')
+    TRAEFIK_DYNAMIC_DIR = os.environ.get('TRAEFIK_DYNAMIC_DIR', '')
+    TRAEFIK_CERT_RESOLVER = os.environ.get('TRAEFIK_CERT_RESOLVER', 'letsencrypt')
 
     CORS_ORIGINS = os.environ.get('CORS_ORIGINS', '*').split(',')
 
@@ -65,8 +73,19 @@ class ProductionConfig(Config):
 
 class TestConfig(Config):
     TESTING = True
+    SECRET_KEY = 'test-secret-key'
     SQLALCHEMY_DATABASE_URI = 'sqlite:///:memory:'
+    SQLALCHEMY_ENGINE_OPTIONS = {}
     WTF_CSRF_ENABLED = False
+    CACHE_TYPE = 'SimpleCache'
+    SESSION_COOKIE_SECURE = False
+    PROXY_FIX_HOPS = 0
+    _DATA_ROOT = os.environ.get('GALLERY_TEST_DATA', '/tmp/gallery-test-data')
+    GALLERY_DATA_PATH = os.path.join(_DATA_ROOT, 'galleries')
+    TEMP_UPLOAD_PATH = os.path.join(_DATA_ROOT, 'temp')
+    ZIP_OUTPUT_PATH = os.path.join(_DATA_ROOT, 'zips')
+    ORG_DATA_PATH = os.path.join(_DATA_ROOT, 'orgs')
+    TRAEFIK_DYNAMIC_DIR = ''
 
 
 config = {

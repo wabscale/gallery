@@ -1,6 +1,7 @@
 import sys
 from app import create_app, bcrypt
 from app.models import db, Admin
+from app.services.tenancy import default_org
 
 
 def create_admin(username, email, password):
@@ -13,17 +14,22 @@ def create_admin(username, email, password):
 
         password_hash = bcrypt.generate_password_hash(password).decode('utf-8')
 
+        # The CLI is how a deployment gets its first account, so it creates a
+        # super admin whose home is the default organization.
         admin = Admin(
             username=username,
             email=email,
             password_hash=password_hash,
-            is_active=True
+            is_active=True,
+            is_super_admin=True,
+            organization_id=default_org().id,
+            role='admin',
         )
 
         db.session.add(admin)
         db.session.commit()
 
-        print(f"Admin user '{username}' created successfully!")
+        print(f"Super admin '{username}' created successfully!")
         print(f"Email: {email}")
         print(f"ID: {admin.id}")
 

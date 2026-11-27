@@ -2,11 +2,15 @@
 import os
 import shutil
 from flask import Blueprint, request, jsonify, current_app
+from flask_login import current_user, logout_user
 from app import cache
 from app.models import db, Admin, AuditLog, Organization, OrganizationDomain
 from app.api.org_admin import org_payload, apply_org_profile
 from app.services.analytics import platform_analytics, org_analytics
-from app.services.members import MemberError, serialize_member, create_member, update_member, delete_member
+from app.services import notifications
+from app.services.members import (
+    MemberError, serialize_member, create_member, update_member, delete_member, reset_two_factor,
+)
 from app.services.org_assets import AssetError, save_asset, remove_asset
 from app.services.org_settings import THEMES, clean_settings, normalize_domain, is_valid_domain
 from app.services.tenancy import asset_url, org_asset_dir, ASSET_KINDS
@@ -168,11 +172,14 @@ def _apply_platform_fields(org, data):
 def update_organization(org_id):
     org = _org_or_404(org_id)
     data = request.get_json() or {}
+    was_active = org.is_active
     error = apply_org_profile(org, data) or _apply_platform_fields(org, data)
     if error:
         db.session.rollback()
         return jsonify({'error': error}), 400
     db.session.commit()
+    if was_active != org.is_active:
+        notifications.org_status_changed(org, org.is_active, current_user)
     cache.clear()
     return jsonify(org_payload(org)), 200
 
@@ -216,6 +223,7 @@ def add_domain(org_id):
     if error:
         return jsonify({'error': error}), 400
     db.session.commit()
+    notifications.domain_added(org, normalize_domain(data.get('domain')))
     sync_traefik_domains()
     return jsonify(org_payload(org)), 201
 
@@ -301,6 +309,17 @@ def update_user(user_id):
     if not user.is_super_admin and not user.organization_id:
         db.session.rollback()
         return jsonify({'error': 'Regular users must belong to an organization'}), 400
+    return jsonify(serialize_member(user)), 200
+
+
+@bp.route('/users/<int:user_id>/reset-2fa', methods=['POST'])
+@super_admin_required
+@audit_log('reset_two_factor', 'admin')
+def reset_user_two_factor(user_id):
+    user = Admin.query.get_or_404(user_id)
+    reset_two_factor(user)
+    if user.id == current_user.id:
+        logout_user()
     return jsonify(serialize_member(user)), 200
 
 

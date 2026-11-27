@@ -1,14 +1,12 @@
 """Admin sessions must survive the client IP changing (mobile networks)."""
 from app.models import Organization
-from tests.conftest import make_admin
+from tests.conftest import make_admin, login
 
 PHONE = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36'
 
 
 def _login(client, ip):
-    response = client.post('/api/auth/login', json={'username': 'boss', 'password': 'password123'},
-                           headers={'X-Forwarded-For': ip, 'User-Agent': PHONE})
-    assert response.status_code == 200
+    login(client, 'boss', headers={'X-Forwarded-For': ip, 'User-Agent': PHONE})
 
 
 def _me(client, ip, agent=PHONE):

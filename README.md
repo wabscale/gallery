@@ -247,6 +247,26 @@ public site, logo, favicon, theme, landing banner, admin team and analytics.
 - **Organization admins** manage their organization's galleries, site & branding, inquiries and team.
 - **Editors** manage galleries only.
 
+### People in several organizations
+
+An account can belong to any number of organizations, with its own role (admin or editor) in each, and
+switches between them from the organization picker at the top of the sidebar.
+
+- Super admins manage memberships under **Platform > All users** (edit a user) or an organization's
+  **Members** tab, where **Add existing user** gives someone who already has an account a role there.
+- To turn a super admin into an organization admin, edit them, switch off *Super admin* and give them
+  one or more organizations.
+- Removing someone from an organization's team only removes that membership; the account is deleted only
+  when it belongs to no other organization. Organization admins can change the role of people who also
+  work elsewhere, but only a super admin can change their password, email or status.
+
+### Moving galleries between organizations
+
+A gallery belongs to one organization at a time. Anyone who is an admin of both organizations (or a super
+admin) can move it from the gallery's **Settings** tab with *Move to another organization*. Photos,
+settings, proofing selections and visitor history move with it; its public address changes to the new
+organization's site, so share a new link with clients afterwards.
+
 ### How a site is found
 
 1. A custom domain attached to the organization (e.g. `janedoe.photo`), or

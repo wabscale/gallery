@@ -24,7 +24,7 @@ const SocialRow = ({ socials, spec }) => (
         sx={{
           border: '1px solid', borderColor: 'divider', borderRadius: spec.radius >= 12 ? '50%' : `${spec.radius}px`,
           color: 'text.secondary', transition: 'all 0.25s ease',
-          '@media (hover: hover)': { '&:hover': { color: 'primary.main', borderColor: 'primary.main', ...(spec.id === 'neon' && { boxShadow: `0 0 10px ${alpha(spec.accent, 0.5)}` }) } },
+          '@media (hover: hover)': { '&:hover': { color: 'primary.main', borderColor: 'primary.main', ...(spec.style === 'neon' && { boxShadow: `0 0 10px ${alpha(spec.accent, 0.5)}` }) } },
         }}>
         <Icon sx={{ fontSize: 18 }} />
       </IconButton>
@@ -43,14 +43,14 @@ const SiteFooter = () => {
 
   return (
     <Box component="footer" sx={{
-      mt: 'auto', borderTop: '1px solid', borderColor: spec.id === 'neon' ? alpha(spec.accent, 0.2) : 'divider',
-      bgcolor: spec.id === 'cinema' ? '#000' : spec.id === 'atelier' ? alpha(spec.accent, 0.05) : 'transparent',
+      mt: 'auto', borderTop: '1px solid', borderColor: spec.style === 'neon' ? alpha(spec.accent, 0.2) : 'divider',
+      bgcolor: spec.style === 'cinema' ? '#000' : spec.style === 'atelier' ? alpha(spec.accent, 0.05) : 'transparent',
     }}>
       <Box sx={{ maxWidth: 1440, mx: 'auto', px: { xs: 2.5, md: 5 }, py: { xs: 5, md: 7 }, display: 'grid', gap: 4,
         gridTemplateColumns: { xs: '1fr', md: '1.4fr 1fr' }, alignItems: 'start' }}>
         <Box sx={{ minWidth: 0 }}>
           <Typography sx={{ fontFamily: spec.headingFont, fontWeight: spec.headingWeight, textTransform: spec.headingTransform,
-            letterSpacing: spec.headingTracking, fontSize: spec.id === 'cinema' ? '2.2rem' : '1.6rem', lineHeight: 1.1 }}>
+            letterSpacing: spec.headingTracking, fontSize: spec.style === 'cinema' ? '2.2rem' : '1.6rem', lineHeight: 1.1 }}>
             {site.name}
           </Typography>
           {site.tagline && <Typography variant="body2" color="text.secondary" sx={{ mt: 1, maxWidth: 440 }}>{site.tagline}</Typography>}

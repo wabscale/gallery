@@ -1,5 +1,6 @@
 import { Box } from '@mui/material';
 import { alpha } from '@mui/material/styles';
+import { matColor } from '../../../site/themes';
 
 // Stand-in photos when the organization has no covers yet.
 const FALLBACKS = [
@@ -26,7 +27,7 @@ const Tiles = ({ spec, photos }) => {
       {layout.ratios.map((ratio, i) => (
         <Box key={i} sx={{
           flex: layout.flex?.[i] ?? 1, minWidth: 0, mt: layout.stagger && i === 1 ? '10px' : 0,
-          ...(layout.framed && { p: '4px', bgcolor: '#fff', boxShadow: '0 2px 6px rgba(60,40,20,0.18)', borderRadius: '2px' }),
+          ...(layout.framed && { p: '4px', bgcolor: matColor(spec), boxShadow: spec.mode === 'dark' ? '0 2px 8px rgba(0,0,0,0.5)' : '0 2px 6px rgba(60,40,20,0.18)', borderRadius: '2px' }),
         }}>
           <Box sx={{ aspectRatio: ratio, background: photoBg(photos, i + 1), borderRadius: `${Math.min(spec.radius, 8) / 2}px`,
             ...(spec.card === 'glow' && { boxShadow: `0 0 0 1px ${alpha(spec.accent, 0.5)}, 0 0 8px ${alpha(spec.accent, 0.35)}` }) }} />
@@ -63,7 +64,7 @@ const Hero = ({ spec, name, accent, photos }) => (
     <Box sx={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(0,0,0,0.05), rgba(0,0,0,0.55))' }} />
     <Box sx={{ position: 'absolute', left: 10, bottom: 10, right: 10, color: '#fff' }}>
       <Box sx={{ fontFamily: spec.headingFont, fontWeight: spec.headingWeight, textTransform: spec.headingTransform,
-        letterSpacing: spec.headingTracking, fontSize: spec.id === 'cinema' ? 20 : 15, lineHeight: 1.05 }}>{name}</Box>
+        letterSpacing: spec.headingTracking, fontSize: spec.style === 'cinema' ? 20 : 15, lineHeight: 1.05 }}>{name}</Box>
       <Box sx={{ mt: '6px', width: 34, height: 8, borderRadius: `${Math.min(spec.radius, 4)}px`, bgcolor: accent }} />
     </Box>
   </Box>

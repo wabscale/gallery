@@ -11,14 +11,14 @@ const SplitBanner = ({ banner, slides }) => {
   const show = useSlideshow(slides.length, banner.interval);
   usePreload(slides[show.nextIndex]?.image_url);
   const size = bannerHeight(banner.height);
-  const framed = spec.id === 'atelier' || spec.id === 'editorial';
+  const framed = spec.style === 'atelier' || spec.style === 'editorial';
 
   return (
     <Box component="section" aria-roledescription="carousel" aria-label="Featured work" {...show.bind}
       sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '5fr 7fr' }, minHeight: { md: size.height }, bgcolor: 'background.default' }}>
       <Box sx={{ order: { xs: 2, md: 1 }, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 5,
         px: { xs: 2.5, sm: 5, lg: 8 }, py: { xs: 6, md: 8 },
-        background: spec.id === 'neon' ? `radial-gradient(circle at 0% 50%, ${alpha(spec.accent, 0.12)}, transparent 70%)` : 'none' }}>
+        background: spec.style === 'neon' ? `radial-gradient(circle at 0% 50%, ${alpha(spec.accent, 0.12)}, transparent 70%)` : 'none' }}>
         <BannerCopy banner={banner} onImage={false} />
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
           {banner.show_captions && <Box aria-live="polite"><SlideCaption slide={slides[show.index]} onImage={false} /></Box>}

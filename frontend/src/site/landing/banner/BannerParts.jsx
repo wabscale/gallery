@@ -8,12 +8,12 @@ import { useSite } from '../../SiteContext';
 import { scrollToAnchor } from '../../layout/sections';
 import { scrollToWork } from './bannerStyles';
 
-const headingSize = (spec) => (spec.id === 'cinema'
+const headingSize = (spec) => (spec.style === 'cinema'
   ? { xs: '3.6rem', sm: '5rem', md: '7.5rem' }
   : { xs: '2.5rem', sm: '3.4rem', md: '5rem' });
 
 const ctaSx = (spec, onImage) => {
-  if (spec.id === 'neon') return { boxShadow: `0 0 22px ${alpha(spec.accent, 0.45)}`, color: '#05050a' };
+  if (spec.style === 'neon') return { boxShadow: `0 0 22px ${alpha(spec.accent, 0.45)}`, color: '#05050a' };
   if (!onImage) return {};
   return { color: '#fff', borderColor: 'rgba(255,255,255,0.6)', '@media (hover: hover)': { '&:hover': { borderColor: '#fff', bgcolor: 'rgba(255,255,255,0.1)' } } };
 };
@@ -25,7 +25,7 @@ export const BannerCopy = ({ banner, onImage = true, align = 'left', sx }) => {
   const { site } = useSite();
   const heading = banner.heading || site.name;
   const subheading = banner.subheading || site.tagline;
-  const contained = spec.id === 'neon' || !onImage;
+  const contained = spec.style === 'neon' || !onImage;
 
   return (
     <Box sx={{ maxWidth: align === 'center' ? 900 : 820, textAlign: align, mx: align === 'center' ? 'auto' : 0, color: onImage ? '#fff' : 'text.primary',
@@ -36,9 +36,9 @@ export const BannerCopy = ({ banner, onImage = true, align = 'left', sx }) => {
       )}
       <Typography component="h1" sx={{
         fontFamily: spec.headingFont, fontWeight: spec.headingWeight, textTransform: spec.headingTransform,
-        letterSpacing: spec.id === 'cinema' ? '0.02em' : '-0.025em', lineHeight: spec.id === 'cinema' ? 0.88 : 1.02,
+        letterSpacing: spec.style === 'cinema' ? '0.02em' : '-0.025em', lineHeight: spec.style === 'cinema' ? 0.88 : 1.02,
         fontSize: headingSize(spec), textWrap: 'balance', animation: 'heroIn 1s 0.1s ease both',
-        textShadow: onImage ? '0 2px 30px rgba(0,0,0,0.35)' : spec.id === 'neon' ? `0 0 40px ${alpha(spec.accent, 0.35)}` : 'none',
+        textShadow: onImage ? '0 2px 30px rgba(0,0,0,0.35)' : spec.style === 'neon' ? `0 0 40px ${alpha(spec.accent, 0.35)}` : 'none',
         '@keyframes heroIn': { from: { opacity: 0, transform: 'translateY(18px)' }, to: { opacity: 1, transform: 'none' } },
       }}>
         {heading}
@@ -46,7 +46,7 @@ export const BannerCopy = ({ banner, onImage = true, align = 'left', sx }) => {
       {subheading && (
         <Typography sx={{ mt: { xs: 2, md: 2.5 }, fontSize: { xs: '1.02rem', md: '1.25rem' }, lineHeight: 1.6, maxWidth: 620, mx: align === 'center' ? 'auto' : 0,
           opacity: onImage ? 0.88 : 1, color: onImage ? 'inherit' : 'text.secondary', animation: 'heroIn 1s 0.2s ease both',
-          ...(spec.id === 'atelier' && { fontFamily: spec.headingFont, fontStyle: 'italic', fontSize: { xs: '1.25rem', md: '1.55rem' } }) }}>
+          ...(spec.style === 'atelier' && { fontFamily: spec.headingFont, fontStyle: 'italic', fontSize: { xs: '1.25rem', md: '1.55rem' } }) }}>
           {subheading}
         </Typography>
       )}

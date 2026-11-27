@@ -15,10 +15,10 @@ const Quote = ({ item, spec }) => (
       &ldquo;
     </Typography>
     <Typography component="blockquote" sx={{
-      m: 0, fontFamily: spec.id === 'minimal' || spec.id === 'neon' ? spec.bodyFont : spec.headingFont,
-      fontSize: spec.id === 'cinema' ? { xs: '1.7rem', md: '2.4rem' } : { xs: '1.3rem', md: '1.75rem' },
-      fontWeight: spec.id === 'minimal' ? 500 : 400, lineHeight: 1.45, textTransform: 'none', letterSpacing: spec.id === 'cinema' ? '0.02em' : 0,
-      fontStyle: spec.id === 'atelier' || spec.id === 'editorial' ? 'italic' : 'normal',
+      m: 0, fontFamily: spec.style === 'minimal' || spec.style === 'neon' ? spec.bodyFont : spec.headingFont,
+      fontSize: spec.style === 'cinema' ? { xs: '1.7rem', md: '2.4rem' } : { xs: '1.3rem', md: '1.75rem' },
+      fontWeight: spec.style === 'minimal' ? 500 : 400, lineHeight: 1.45, textTransform: 'none', letterSpacing: spec.style === 'cinema' ? '0.02em' : 0,
+      fontStyle: spec.style === 'atelier' || spec.style === 'editorial' ? 'italic' : 'normal',
     }}>
       {item.quote}
     </Typography>

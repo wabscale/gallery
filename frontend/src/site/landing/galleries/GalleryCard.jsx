@@ -5,6 +5,10 @@ import { PhotoLibraryOutlined, EastRounded } from '@mui/icons-material';
 import { useSite } from '../../SiteContext';
 import { useCardPreview, coverUrl, thumbUrl } from './usePreview';
 import AnimatedStack from './AnimatedStack';
+import { matColor } from '../../themes';
+
+// Print shadows: warm brown on light paper, deeper black on dark walls.
+const shade = (spec, a) => (spec.mode === 'dark' ? `rgba(0,0,0,${Math.min(1, a * 2.2)})` : `rgba(60,40,20,${a})`);
 
 export const ASPECT_RATIOS = { '1x1': '1 / 1', '4x5': '4 / 5', '5x4': '5 / 4', '9x16': '9 / 16', '16x9': '16 / 9' };
 
@@ -101,9 +105,9 @@ const frameSx = (spec) => {
       };
     case 'print':
       return {
-        bgcolor: '#fffdf9', p: { xs: 1, sm: 1.75 }, pb: { xs: 1.5, sm: 2.25 }, borderRadius: '3px',
-        boxShadow: '0 1px 2px rgba(60,40,20,0.08), 0 12px 28px -12px rgba(60,40,20,0.3)', transition: 'transform 0.4s ease, box-shadow 0.4s ease',
-        '@media (hover: hover)': { '&:hover': { transform: 'translateY(-6px) rotate(-0.6deg)', boxShadow: '0 2px 4px rgba(60,40,20,0.08), 0 24px 40px -16px rgba(60,40,20,0.4)' } },
+        bgcolor: matColor(spec), p: { xs: 1, sm: 1.75 }, pb: { xs: 1.5, sm: 2.25 }, borderRadius: '3px',
+        boxShadow: `0 1px 2px ${shade(spec, 0.08)}, 0 12px 28px -12px ${shade(spec, 0.3)}`, transition: 'transform 0.4s ease, box-shadow 0.4s ease',
+        '@media (hover: hover)': { '&:hover': { transform: 'translateY(-6px) rotate(-0.6deg)', boxShadow: `0 2px 4px ${shade(spec, 0.08)}, 0 24px 40px -16px ${shade(spec, 0.4)}` } },
       };
     case 'overlay':
       return { position: 'relative', overflow: 'hidden' };

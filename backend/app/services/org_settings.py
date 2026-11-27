@@ -10,7 +10,7 @@ returned by `resolve_settings`.
 import copy
 import re
 
-THEMES = ('neon', 'editorial', 'minimal', 'cinema', 'atelier')
+THEMES = ('neon', 'editorial', 'minimal', 'cinema', 'atelier', 'noir', 'midnight', 'ember')
 ASPECT_RATIOS = ('1x1', '4x5', '5x4', '9x16', '16x9')
 BANNER_STYLES = ('slideshow', 'kenburns', 'split', 'mosaic')
 BANNER_SOURCES = ('covers', 'featured', 'selected')

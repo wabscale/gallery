@@ -39,7 +39,7 @@ const FeaturedCard = ({ gallery, large, spec }) => {
       <Box sx={{ position: 'absolute', left: 0, right: 0, bottom: 0, p: { xs: 2.5, md: large ? 4 : 3 } }}>
         {gallery.category && <Typography sx={{ fontSize: '0.7rem', letterSpacing: '0.2em', textTransform: 'uppercase', opacity: 0.8, mb: 1 }}>{gallery.category}</Typography>}
         <Typography component="h3" sx={{ fontFamily: spec.headingFont, fontWeight: spec.headingWeight, textTransform: spec.headingTransform,
-          letterSpacing: spec.headingTracking, lineHeight: 1.05, fontSize: large ? { xs: '2rem', md: spec.id === 'cinema' ? '4rem' : '3rem' } : { xs: '1.5rem', md: '1.75rem' } }}>
+          letterSpacing: spec.headingTracking, lineHeight: 1.05, fontSize: large ? { xs: '2rem', md: spec.style === 'cinema' ? '4rem' : '3rem' } : { xs: '1.5rem', md: '1.75rem' } }}>
           {gallery.name}
         </Typography>
         {large && gallery.description && (

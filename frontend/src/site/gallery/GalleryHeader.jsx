@@ -75,7 +75,7 @@ const GalleryHeader = ({ gallery, download }) => {
         <Box sx={{ minWidth: 0, maxWidth: centered ? 820 : 900 }}>
           <Typography variant="overline" color="primary" component="div" sx={{ mb: 0.5 }}>{metaLine(gallery)}</Typography>
           <Typography variant="h2" component="h1" sx={{
-            fontSize: theme.site.id === 'cinema' ? { xs: '3rem', sm: '4.5rem', md: '5.5rem' } : { xs: '2.2rem', sm: '3rem', md: '3.6rem' },
+            fontSize: theme.site.style === 'cinema' ? { xs: '3rem', sm: '4.5rem', md: '5.5rem' } : { xs: '2.2rem', sm: '3rem', md: '3.6rem' },
             lineHeight: 1.02, overflowWrap: 'anywhere',
             ...(theme.site.card === 'glow' && { textShadow: `0 0 28px ${alpha(theme.palette.primary.main, 0.35)}` }),
           }}>

@@ -13,7 +13,7 @@ const Letterbox = () => (
   </>
 );
 
-const copyPlacement = (spec) => (spec.id === 'neon' || spec.id === 'minimal'
+const copyPlacement = (spec) => (spec.style === 'neon' || spec.style === 'minimal'
   ? { align: 'center', justify: 'center' }
   : { align: 'left', justify: 'flex-end' });
 
@@ -30,12 +30,12 @@ const SlideshowBanner = ({ banner, slides, kenBurns = false }) => {
       <SlideStack slides={slides} index={show.index} nextIndex={show.nextIndex} visited={show.visited}
         kenBurns={kenBurns} interval={banner.interval} reduced={show.reduced} />
       <Box aria-hidden sx={{ position: 'absolute', inset: 0, background: scrim(banner.overlay) }} />
-      {spec.id === 'cinema' && <Letterbox />}
+      {spec.style === 'cinema' && <Letterbox />}
       <Box sx={{ position: 'relative', zIndex: 2, height: '100%', maxWidth: 1440, mx: 'auto', px: { xs: 2.5, md: 5 },
         pt: { xs: 12, md: 14 }, pb: { xs: 13, md: 15 }, display: 'flex', flexDirection: 'column', justifyContent: place.justify }}>
         <BannerCopy banner={banner} align={place.align} />
       </Box>
-      <Box sx={{ position: 'absolute', zIndex: 2, left: 0, right: 0, bottom: { xs: '5%', md: spec.id === 'cinema' ? '8%' : '4%' } }}>
+      <Box sx={{ position: 'absolute', zIndex: 2, left: 0, right: 0, bottom: { xs: '5%', md: spec.style === 'cinema' ? '8%' : '4%' } }}>
         <Box sx={{ maxWidth: 1440, mx: 'auto', px: { xs: 2.5, md: 5 }, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2, flexWrap: 'wrap' }}>
           <Box aria-live="polite">{banner.show_captions && <SlideCaption slide={slides[show.index]} />}</Box>
           <SlideControls show={show} count={slides.length} interval={banner.interval} />

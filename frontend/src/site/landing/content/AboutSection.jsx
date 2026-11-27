@@ -4,20 +4,21 @@ import { PlaceOutlined } from '@mui/icons-material';
 import { useSite } from '../../SiteContext';
 import Section, { SectionTitle } from '../Section';
 import Reveal from '../Reveal';
+import { matColor, printShadow } from '../../themes';
 
 // Portrait framing per theme: matted print, glowing edge, or plain crop.
 const portraitFrame = (spec) => {
-  if (spec.id === 'atelier') return { p: 1.5, bgcolor: '#fffdf9', boxShadow: '0 30px 60px -30px rgba(59,47,42,0.45)', borderRadius: '4px' };
-  if (spec.id === 'neon') return { borderRadius: `${spec.radius}px`, boxShadow: `0 0 0 1px ${alpha(spec.accent, 0.35)}, 0 0 40px ${alpha(spec.accent, 0.18)}` };
-  if (spec.id === 'editorial') return { boxShadow: `18px 18px 0 ${alpha(spec.accent, 0.12)}` };
+  if (spec.style === 'atelier') return { p: 1.5, bgcolor: matColor(spec), boxShadow: printShadow(spec), borderRadius: '4px' };
+  if (spec.style === 'neon') return { borderRadius: `${spec.radius}px`, boxShadow: `0 0 0 1px ${alpha(spec.accent, 0.35)}, 0 0 40px ${alpha(spec.accent, 0.18)}` };
+  if (spec.style === 'editorial') return { boxShadow: `18px 18px 0 ${alpha(spec.accent, 0.12)}` };
   return { borderRadius: `${spec.radius}px` };
 };
 
 const Portrait = ({ url, name, spec }) => (
   <Reveal sx={{ ...portraitFrame(spec), overflow: 'hidden' }}>
     <Box component="img" src={url} alt={`Portrait of ${name}`} loading="lazy"
-      sx={{ display: 'block', width: '100%', aspectRatio: '4 / 5', objectFit: 'cover', borderRadius: spec.id === 'atelier' ? '2px' : 'inherit',
-        filter: spec.id === 'cinema' ? 'grayscale(0.25) contrast(1.05)' : 'none' }} />
+      sx={{ display: 'block', width: '100%', aspectRatio: '4 / 5', objectFit: 'cover', borderRadius: spec.style === 'atelier' ? '2px' : 'inherit',
+        filter: spec.style === 'cinema' ? 'grayscale(0.25) contrast(1.05)' : 'none' }} />
   </Reveal>
 );
 
@@ -25,8 +26,8 @@ const Portrait = ({ url, name, spec }) => (
 const Bio = ({ body, spec }) => body.split(/\n\s*\n/).filter(Boolean).map((paragraph, i) => (
   <Typography key={i} sx={{
     mb: 2.5, whiteSpace: 'pre-line', color: i === 0 ? 'text.primary' : 'text.secondary',
-    fontSize: i === 0 && spec.id !== 'minimal' ? { xs: '1.15rem', md: '1.3rem' } : '1.02rem', lineHeight: 1.8,
-    ...(i === 0 && (spec.id === 'editorial' || spec.id === 'atelier') && { fontFamily: spec.headingFont, fontSize: { xs: '1.35rem', md: '1.6rem' }, lineHeight: 1.5 }),
+    fontSize: i === 0 && spec.style !== 'minimal' ? { xs: '1.15rem', md: '1.3rem' } : '1.02rem', lineHeight: 1.8,
+    ...(i === 0 && (spec.style === 'editorial' || spec.style === 'atelier') && { fontFamily: spec.headingFont, fontSize: { xs: '1.35rem', md: '1.6rem' }, lineHeight: 1.5 }),
   }}>
     {paragraph}
   </Typography>

@@ -8,10 +8,10 @@ const Eyebrow = ({ children, spec }) => (
   <Typography component="div" sx={{
     display: 'inline-flex', alignItems: 'center', gap: 1.25, mb: 1.5, color: 'primary.main',
     fontSize: '0.72rem', fontWeight: 700, letterSpacing: '0.2em', textTransform: 'uppercase',
-    ...(spec.id === 'atelier' && { fontFamily: spec.headingFont, fontStyle: 'italic', letterSpacing: '0.04em', textTransform: 'none', fontSize: '1.1rem', fontWeight: 500 }),
-    '&::before': spec.id === 'editorial' || spec.id === 'cinema'
+    ...(spec.style === 'atelier' && { fontFamily: spec.headingFont, fontStyle: 'italic', letterSpacing: '0.04em', textTransform: 'none', fontSize: '1.1rem', fontWeight: 500 }),
+    '&::before': spec.style === 'editorial' || spec.style === 'cinema'
       ? { content: '""', width: 28, height: '1px', bgcolor: 'currentColor' }
-      : spec.id === 'neon' ? { content: '""', width: 6, height: 6, borderRadius: '50%', bgcolor: 'currentColor', boxShadow: `0 0 10px ${spec.accent}` } : {},
+      : spec.style === 'neon' ? { content: '""', width: 6, height: 6, borderRadius: '50%', bgcolor: 'currentColor', boxShadow: `0 0 10px ${spec.accent}` } : {},
   }}>
     {children}
   </Typography>
@@ -25,9 +25,9 @@ export const SectionTitle = ({ eyebrow, title, subtitle, align = 'left', action 
       <Box sx={{ maxWidth: 760, mx: align === 'center' ? 'auto' : 0 }}>
         {eyebrow && <Eyebrow spec={spec}>{eyebrow}</Eyebrow>}
         <Typography variant="h2" sx={{
-          fontSize: spec.id === 'cinema' ? { xs: '2.8rem', md: '4.4rem' } : { xs: '2rem', md: '3rem' },
-          lineHeight: spec.id === 'cinema' ? 0.95 : 1.1,
-          ...(spec.id === 'neon' && { textShadow: `0 0 24px ${alpha(spec.accent, 0.25)}` }),
+          fontSize: spec.style === 'cinema' ? { xs: '2.8rem', md: '4.4rem' } : { xs: '2rem', md: '3rem' },
+          lineHeight: spec.style === 'cinema' ? 0.95 : 1.1,
+          ...(spec.style === 'neon' && { textShadow: `0 0 24px ${alpha(spec.accent, 0.25)}` }),
         }}>
           {title}
         </Typography>
@@ -44,9 +44,9 @@ const Section = ({ id, children, tone = 'default', sx }) => {
   const tinted = tone === 'tint';
   return (
     <Box component="section" id={id} sx={{
-      scrollMarginTop: HEADER_OFFSET, py: { xs: 8, md: spec.id === 'editorial' ? 14 : 12 },
+      scrollMarginTop: HEADER_OFFSET, py: { xs: 8, md: spec.style === 'editorial' ? 14 : 12 },
       bgcolor: tinted ? (spec.mode === 'dark' ? alpha('#fff', 0.02) : alpha(spec.accent, 0.04)) : 'transparent',
-      borderTop: spec.id === 'editorial' && !tinted ? '1px solid' : 'none', borderColor: 'divider',
+      borderTop: spec.style === 'editorial' && !tinted ? '1px solid' : 'none', borderColor: 'divider',
       ...sx,
     }}>
       <Box sx={{ maxWidth: 1440, mx: 'auto', px: { xs: 2.5, md: 5 } }}>{children}</Box>

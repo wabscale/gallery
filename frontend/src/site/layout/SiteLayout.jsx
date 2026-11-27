@@ -6,7 +6,7 @@ import SiteFooter from './SiteFooter';
 
 // Ambient page texture per theme, kept faint so photos stay the focus.
 const backdrop = (spec) => {
-  if (spec.id === 'neon') {
+  if (spec.style === 'neon') {
     return {
       backgroundImage: `radial-gradient(ellipse 80% 50% at 50% -10%, ${alpha(spec.accent, 0.1)}, transparent 70%),
         linear-gradient(${alpha(spec.accent, 0.035)} 1px, transparent 1px),
@@ -15,9 +15,9 @@ const backdrop = (spec) => {
       backgroundAttachment: 'fixed',
     };
   }
-  if (spec.id === 'atelier') {
+  if (spec.style === 'atelier') {
     return {
-      backgroundImage: `radial-gradient(ellipse at 20% 0%, ${alpha('#ffffff', 0.55)}, transparent 55%),
+      backgroundImage: `radial-gradient(ellipse at 20% 0%, ${spec.mode === 'dark' ? alpha(spec.accent, 0.07) : alpha('#ffffff', 0.55)}, transparent 55%),
         radial-gradient(ellipse at 90% 100%, ${alpha(spec.accent, 0.07)}, transparent 50%)`,
       backgroundAttachment: 'fixed',
     };

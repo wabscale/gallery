@@ -7,25 +7,25 @@ import Reveal from '../Reveal';
 
 const cardSx = (spec) => {
   const base = { height: '100%', p: { xs: 3, md: 4 }, display: 'flex', flexDirection: 'column', gap: 1.5, transition: 'transform 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease' };
-  if (spec.id === 'neon') {
+  if (spec.style === 'neon') {
     return { ...base, borderRadius: `${spec.radius}px`, bgcolor: alpha(spec.paper, 0.7), border: `1px solid ${alpha(spec.accent, 0.18)}`, backdropFilter: 'blur(8px)',
       '@media (hover: hover)': { '&:hover': { borderColor: alpha(spec.accent, 0.6), boxShadow: `0 0 30px ${alpha(spec.accent, 0.15)}`, transform: 'translateY(-4px)' } } };
   }
-  if (spec.id === 'editorial' || spec.id === 'cinema') {
-    return { ...base, px: 0, borderTop: '1px solid', borderColor: spec.id === 'cinema' ? alpha(spec.accent, 0.5) : 'text.primary' };
+  if (spec.style === 'editorial' || spec.style === 'cinema') {
+    return { ...base, px: 0, borderTop: '1px solid', borderColor: spec.style === 'cinema' ? alpha(spec.accent, 0.5) : 'text.primary' };
   }
-  if (spec.id === 'atelier') {
-    return { ...base, borderRadius: `${spec.radius}px`, bgcolor: spec.paper, boxShadow: '0 20px 40px -28px rgba(59,47,42,0.35)' };
+  if (spec.style === 'atelier') {
+    return { ...base, borderRadius: `${spec.radius}px`, bgcolor: spec.paper, boxShadow: spec.mode === 'dark' ? '0 20px 40px -28px rgba(0,0,0,0.7)' : '0 20px 40px -28px rgba(59,47,42,0.35)' };
   }
   return { ...base, border: '1px solid', borderColor: 'divider', borderRadius: `${spec.radius}px` };
 };
 
 const ServiceCard = ({ service, index, spec, canEnquire }) => (
   <Box sx={cardSx(spec)}>
-    <Typography sx={{ fontFamily: spec.headingFont, color: 'primary.main', fontSize: spec.id === 'cinema' ? '1.6rem' : '0.85rem', fontWeight: 700, letterSpacing: spec.id === 'cinema' ? '0.06em' : '0.16em' }}>
+    <Typography sx={{ fontFamily: spec.headingFont, color: 'primary.main', fontSize: spec.style === 'cinema' ? '1.6rem' : '0.85rem', fontWeight: 700, letterSpacing: spec.style === 'cinema' ? '0.06em' : '0.16em' }}>
       {String(index + 1).padStart(2, '0')}
     </Typography>
-    <Typography variant="h4" sx={{ fontSize: spec.id === 'cinema' ? '2.2rem' : { xs: '1.45rem', md: '1.65rem' }, lineHeight: 1.2 }}>{service.title}</Typography>
+    <Typography variant="h4" sx={{ fontSize: spec.style === 'cinema' ? '2.2rem' : { xs: '1.45rem', md: '1.65rem' }, lineHeight: 1.2 }}>{service.title}</Typography>
     {service.description && <Typography color="text.secondary" sx={{ lineHeight: 1.75, whiteSpace: 'pre-line', flex: 1 }}>{service.description}</Typography>}
     <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2, pt: 1 }}>
       {service.price ? <Typography fontWeight={700} sx={{ fontSize: '1.05rem' }}>{service.price}</Typography> : <span />}

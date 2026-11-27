@@ -27,10 +27,10 @@ const solidSurface = (spec, theme) => {
 };
 
 const navTypography = (spec) => {
-  if (spec.id === 'cinema') return { textTransform: 'uppercase', letterSpacing: '0.16em', fontSize: '0.78rem', fontWeight: 600 };
-  if (spec.id === 'editorial') return { textTransform: 'uppercase', letterSpacing: '0.14em', fontSize: '0.74rem', fontWeight: 600 };
-  if (spec.id === 'atelier') return { fontFamily: spec.headingFont, fontSize: '1.12rem', fontWeight: 500, fontStyle: 'italic' };
-  if (spec.id === 'minimal') return { fontSize: '0.88rem', fontWeight: 500 };
+  if (spec.style === 'cinema') return { textTransform: 'uppercase', letterSpacing: '0.16em', fontSize: '0.78rem', fontWeight: 600 };
+  if (spec.style === 'editorial') return { textTransform: 'uppercase', letterSpacing: '0.14em', fontSize: '0.74rem', fontWeight: 600 };
+  if (spec.style === 'atelier') return { fontFamily: spec.headingFont, fontSize: '1.12rem', fontWeight: 500, fontStyle: 'italic' };
+  if (spec.style === 'minimal') return { fontSize: '0.88rem', fontWeight: 500 };
   return { fontSize: '0.9rem', fontWeight: 500, letterSpacing: '0.01em' };
 };
 
@@ -43,8 +43,8 @@ const Brand = ({ site, spec, onClick, compact }) => (
     ) : (
       <Typography component="span" noWrap sx={{
         fontFamily: spec.headingFont, fontWeight: spec.headingWeight, textTransform: spec.headingTransform,
-        letterSpacing: spec.id === 'cinema' ? '0.08em' : spec.headingTracking,
-        fontSize: { xs: spec.id === 'cinema' ? '1.6rem' : '1.2rem', md: spec.id === 'cinema' ? '2rem' : '1.45rem' }, lineHeight: 1,
+        letterSpacing: spec.style === 'cinema' ? '0.08em' : spec.headingTracking,
+        fontSize: { xs: spec.style === 'cinema' ? '1.6rem' : '1.2rem', md: spec.style === 'cinema' ? '2rem' : '1.45rem' }, lineHeight: 1,
       }}>
         {site.name}
       </Typography>
@@ -59,7 +59,7 @@ const NavLink = ({ item, spec, onClick }) => (
       '&::after': {
         content: '""', position: 'absolute', left: 0, right: 0, bottom: 4, height: '1px', bgcolor: 'currentColor',
         transform: 'scaleX(0)', transformOrigin: 'left', transition: 'transform 0.3s ease',
-        ...(spec.id === 'neon' && { height: 2, bgcolor: spec.accent, boxShadow: `0 0 8px ${spec.accent}` }),
+        ...(spec.style === 'neon' && { height: 2, bgcolor: spec.accent, boxShadow: `0 0 8px ${spec.accent}` }),
       },
       '@media (hover: hover)': { '&:hover::after': { transform: 'scaleX(1)' } },
       '&.Mui-focusVisible::after': { transform: 'scaleX(1)' },
@@ -80,7 +80,7 @@ const MobileMenu = ({ open, onClose, items, spec, site, onNavigate }) => {
         {items.map((item) => (
           <ButtonBase key={item.id} onClick={() => { onClose(); onNavigate(item.anchor); }}
             sx={{ justifyContent: 'flex-start', py: 1.25, fontFamily: spec.headingFont, fontWeight: spec.headingWeight,
-              textTransform: spec.headingTransform, letterSpacing: spec.headingTracking, fontSize: spec.id === 'cinema' ? '2.4rem' : '1.9rem', lineHeight: 1.1 }}>
+              textTransform: spec.headingTransform, letterSpacing: spec.headingTracking, fontSize: spec.style === 'cinema' ? '2.4rem' : '1.9rem', lineHeight: 1.1 }}>
             {item.label}
           </ButtonBase>
         ))}

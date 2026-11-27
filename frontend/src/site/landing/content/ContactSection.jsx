@@ -6,6 +6,7 @@ import { useSite } from '../../SiteContext';
 import { socialLinks } from '../../layout/socialLinks';
 import Section, { SectionTitle } from '../Section';
 import Reveal from '../Reveal';
+import { printShadow } from '../../themes';
 import ContactForm from './ContactForm';
 
 const panelSx = (spec) => ({
@@ -13,8 +14,8 @@ const panelSx = (spec) => ({
   borderRadius: `${Math.min(spec.radius, 24)}px`,
   bgcolor: spec.mode === 'dark' ? alpha('#ffffff', 0.03) : spec.paper,
   border: '1px solid',
-  borderColor: spec.id === 'neon' ? alpha(spec.accent, 0.2) : 'divider',
-  boxShadow: spec.id === 'atelier' ? '0 30px 60px -40px rgba(59,47,42,0.4)' : 'none',
+  borderColor: spec.style === 'neon' ? alpha(spec.accent, 0.2) : 'divider',
+  boxShadow: spec.style === 'atelier' ? printShadow(spec, 0.4) : 'none',
 });
 
 const Sent = ({ onReset }) => (

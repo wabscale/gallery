@@ -1,9 +1,11 @@
 import { useState, useEffect } from 'react';
 
-export const useLazyLoad = (ref, options = {}) => {
+// True once the element has come within `rootMargin` of the viewport.
+export const useLazyLoad = (ref, rootMargin = '300px') => {
   const [isVisible, setIsVisible] = useState(false);
 
   useEffect(() => {
+    if (isVisible || !ref.current) return undefined;
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (entry.isIntersecting) {
@@ -11,15 +13,11 @@ export const useLazyLoad = (ref, options = {}) => {
           observer.disconnect();
         }
       },
-      { rootMargin: '100px', threshold: 0.01, ...options }
+      { rootMargin, threshold: 0.01 }
     );
-
-    if (ref.current) {
-      observer.observe(ref.current);
-    }
-
+    observer.observe(ref.current);
     return () => observer.disconnect();
-  }, [ref, options]);
+  }, [ref, rootMargin, isVisible]);
 
   return isVisible;
 };

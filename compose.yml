@@ -13,6 +13,8 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - ./traefik/traefik.yml:/etc/traefik/traefik.yml:ro
       - traefik-acme:/acme
+      # Routes for organization domains, written by the backend
+      - traefik-dynamic:/etc/traefik/dynamic:ro
     networks:
       - gallery-network
 
@@ -64,9 +66,12 @@ services:
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
       MAX_UPLOAD_SIZE: ${MAX_UPLOAD_SIZE:-524288000}
       CHUNK_SIZE: ${CHUNK_SIZE:-5242880}
+      DOMAIN: ${DOMAIN}
+      TRAEFIK_DYNAMIC_DIR: /app/traefik-dynamic
       TZ: America/New_York
     volumes:
       - gallery-data:/app/data
+      - traefik-dynamic:/app/traefik-dynamic
     networks:
       - gallery-network
     depends_on:
@@ -153,3 +158,4 @@ volumes:
   mariadb-data:
   redis-data:
   gallery-data:
+  traefik-dynamic:

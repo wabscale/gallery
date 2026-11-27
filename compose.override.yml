@@ -21,6 +21,8 @@ services:
     environment:
       FLASK_ENV: development
       FLASK_DEBUG: "1"
+      # Dev routing ignores the Host header, so no per-domain routes are needed.
+      TRAEFIK_DYNAMIC_DIR: ""
     volumes:
       - ./backend:/app
     labels:

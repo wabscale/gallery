@@ -9,11 +9,11 @@ export default defineConfig({
     proxy: {
       '/api': {
         target: 'http://backend:8000',
-        changeOrigin: true
+        changeOrigin: false
       },
       '/images': {
         target: 'http://backend:8000',
-        changeOrigin: true
+        changeOrigin: false
       }
     }
   }

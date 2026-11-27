@@ -33,7 +33,7 @@ RUN pip install --no-cache-dir -e ".[dev]"
 
 COPY --chown=app:app . .
 
-RUN mkdir -p /app/data && chown -R app:app /app/data
+RUN mkdir -p /app/data /app/traefik-dynamic && chown -R app:app /app/data /app/traefik-dynamic
 
 USER app
 

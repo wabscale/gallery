@@ -8,6 +8,7 @@ import secrets
 from datetime import datetime
 from flask import Blueprint, request, jsonify, make_response
 from app.models import db, Image, ProofingSelection, ProofingFavorite
+from app.services import notifications
 from app.services.gallery_access import find_public_gallery, access_error, visitor_email
 from app.utils.helpers import to_utc_iso
 
@@ -144,4 +145,5 @@ def submit_selection(slug):
         return jsonify({'error': 'Pick at least one photo before submitting'}), 400
     selection.submitted_at = datetime.utcnow()
     db.session.commit()
+    notifications.selection_submitted(selection)
     return jsonify(_payload(gallery, selection)), 200

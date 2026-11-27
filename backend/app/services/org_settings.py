@@ -54,6 +54,7 @@ DEFAULT_SETTINGS = {
         'ask_event_date': False,
     },
     'social': {key: '' for key in SOCIAL_KEYS},
+    'emails': {'contact_auto_reply': True, 'proofing_receipt': True},
 }
 
 
@@ -156,6 +157,7 @@ def clean_settings(raw, current=None):
         'contact': _clean_section_dict(raw.get('contact', base['contact']), base['contact'], {'blurb': 600}),
         'social': {key: _text((raw.get('social') or {}).get(key, base['social'][key]), 200)
                    for key in SOCIAL_KEYS},
+        'emails': _clean_section_dict(raw.get('emails', base['emails']), base['emails'], {}),
     }
 
 

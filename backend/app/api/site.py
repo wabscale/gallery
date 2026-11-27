@@ -3,6 +3,7 @@ import os
 from flask import Blueprint, request, jsonify, send_file, abort
 from flask_login import current_user
 from app.models import db, Gallery, Inquiry, Organization
+from app.services import notifications
 from app.services.analytics import record_view, external_referrer
 from app.services.org_settings import resolve_settings
 from app.services.tenancy import (
@@ -123,7 +124,7 @@ def create_inquiry():
     if error:
         return jsonify({'error': error}), 400
 
-    db.session.add(Inquiry(
+    inquiry = Inquiry(
         organization_id=org.id,
         name=data['name'].strip()[:200],
         email=data['email'].strip().lower()[:255],
@@ -132,8 +133,10 @@ def create_inquiry():
         event_date=(data.get('event_date') or '').strip()[:50] or None,
         message=data['message'].strip()[:5000],
         ip_address=request.remote_addr,
-    ))
+    )
+    db.session.add(inquiry)
     db.session.commit()
+    notifications.new_inquiry(inquiry)
     return jsonify({'message': 'Thanks! Your message has been sent.'}), 201
 
 

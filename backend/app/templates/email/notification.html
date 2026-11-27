@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>{{ c.subject }}</title>
+<link href="https://fonts.googleapis.com/css2?family={{ t.fonts }}&display=swap" rel="stylesheet">
+<style>
+  @media (max-width: 620px) {
+    .shell { width: 100% !important; }
+    .pad { padding-left: 24px !important; padding-right: 24px !important; }
+    .heading { font-size: {{ (t.heading_size * 0.82) | round | int }}px !important; }
+  }
+  a { color: {{ t.accent }}; }
+</style>
+</head>
+<body style="margin:0;padding:0;background:{{ t.bg }};-webkit-font-smoothing:antialiased;">
+{% if c.preheader %}<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">{{ c.preheader }}&#8203;&nbsp;&#8203;&nbsp;&#8203;&nbsp;&#8203;&nbsp;</div>{% endif %}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:{{ t.bg }};">
+<tr><td align="center" style="padding:40px 12px;">
+  <table role="presentation" class="shell" width="600" cellpadding="0" cellspacing="0" border="0" style="width:600px;max-width:600px;">
+    <tr><td class="pad" style="padding:0 8px 24px 8px;" align="left">
+      <a href="{{ brand.url }}" style="text-decoration:none;color:{{ t.text }};">
+        {% if brand.logo %}<img src="{{ brand.logo }}" alt="{{ brand.name }}" height="36" style="display:block;height:36px;max-width:220px;border:0;">
+        {% else %}<span style="font-family:{{ t.heading_font }};font-size:20px;font-weight:{{ t.heading_weight }};letter-spacing:{{ t.heading_tracking }};text-transform:{{ t.heading_transform }};color:{{ t.text }};">{{ brand.name }}</span>{% endif %}
+      </a>
+    </td></tr>
+    <tr><td style="background:{{ t.card }};border:1px solid {{ t.border }};border-radius:{{ t.radius }}px;{% if t.glow %}box-shadow:0 0 0 1px {{ t.accent }}22, 0 18px 50px -20px {{ t.accent }}55;{% endif %}">
+      <div style="height:4px;background:{{ t.accent }};border-radius:{{ t.radius }}px {{ t.radius }}px 0 0;line-height:4px;font-size:0;">&nbsp;</div>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+        <tr><td class="pad" style="padding:36px 40px 8px 40px;font-family:{{ t.body_font }};color:{{ t.text }};">
+          {% if c.eyebrow %}<div style="font-size:11px;font-weight:700;letter-spacing:0.18em;text-transform:uppercase;color:{{ t.accent }};margin:0 0 14px 0;">{{ c.eyebrow }}</div>{% endif %}
+          <h1 class="heading" style="margin:0 0 18px 0;font-family:{{ t.heading_font }};font-size:{{ t.heading_size }}px;line-height:1.15;font-weight:{{ t.heading_weight }};letter-spacing:{{ t.heading_tracking }};text-transform:{{ t.heading_transform }};color:{{ t.text }};">{{ c.heading }}</h1>
+          {% for p in c.paragraphs or [] %}<p style="margin:0 0 16px 0;font-size:15px;line-height:1.65;color:{{ t.text if loop.first else t.muted }};">{{ p }}</p>{% endfor %}
+        </td></tr>
+        {% if c.quote %}
+        <tr><td class="pad" style="padding:8px 40px 8px 40px;">
+          <div style="background:{{ t.quote_bg }};border-left:3px solid {{ t.accent }};border-radius:{{ [t.radius, 8] | min }}px;padding:16px 20px;font-family:{{ t.body_font }};font-size:15px;line-height:1.65;color:{{ t.text }};white-space:pre-line;">{{ c.quote }}</div>
+        </td></tr>
+        {% endif %}
+        {% if c.images %}
+        <tr><td class="pad" style="padding:12px 40px 4px 40px;">
+          <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+          {% for src in c.images[:4] %}<td style="padding:0 8px 0 0;"><img src="{{ src }}" width="118" height="118" alt="" style="display:block;width:118px;height:118px;object-fit:cover;border-radius:{{ [t.radius, 10] | min }}px;border:0;"></td>{% endfor %}
+          </tr></table>
+        </td></tr>
+        {% endif %}
+        {% if c.details %}
+        <tr><td class="pad" style="padding:12px 40px 8px 40px;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-top:1px solid {{ t.border }};">
+          {% for label, value in c.details %}
+            <tr>
+              <td style="padding:11px 0;border-bottom:1px solid {{ t.border }};font-family:{{ t.body_font }};font-size:13px;color:{{ t.muted }};width:38%;vertical-align:top;">{{ label }}</td>
+              <td style="padding:11px 0;border-bottom:1px solid {{ t.border }};font-family:{{ t.body_font }};font-size:14px;font-weight:600;color:{{ t.text }};vertical-align:top;">{{ value }}</td>
+            </tr>
+          {% endfor %}
+          </table>
+        </td></tr>
+        {% endif %}
+        {% if c.button %}
+        <tr><td class="pad" style="padding:20px 40px 8px 40px;">
+          <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+            <td style="border-radius:{{ t.button_radius }}px;background:{{ t.accent }};{% if t.glow %}box-shadow:0 0 18px {{ t.accent }}66;{% endif %}">
+              <a href="{{ c.button.url }}" style="display:inline-block;padding:14px 26px;font-family:{{ t.body_font }};font-size:14px;font-weight:700;letter-spacing:0.01em;color:{{ t.button_text }};text-decoration:none;border-radius:{{ t.button_radius }}px;">{{ c.button.label }}</a>
+            </td>
+          </tr></table>
+        </td></tr>
+        {% endif %}
+        <tr><td class="pad" style="padding:20px 40px 36px 40px;font-family:{{ t.body_font }};font-size:13px;line-height:1.6;color:{{ t.muted }};">
+          {% if c.footnote %}{{ c.footnote }}{% endif %}
+        </td></tr>
+      </table>
+    </td></tr>
+    <tr><td class="pad" align="center" style="padding:24px 8px 0 8px;font-family:{{ t.body_font }};font-size:12px;line-height:1.6;color:{{ t.muted }};">
+      <a href="{{ brand.url }}" style="color:{{ t.muted }};text-decoration:none;">{{ brand.name }}</a>
+      {% if c.reason %}<br>{{ c.reason }}{% endif %}
+    </td></tr>
+  </table>
+</td></tr>
+</table>
+</body>
+</html>

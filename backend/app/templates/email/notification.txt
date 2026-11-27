@@ -1,0 +1,17 @@
+{{ brand.name }}
+{% if c.eyebrow %}{{ c.eyebrow | upper }}
+{% endif %}
+{{ c.heading }}
+{% for p in c.paragraphs or [] %}
+{{ p }}
+{% endfor %}{% if c.quote %}
+"{{ c.quote }}"
+{% endif %}{% if c.details %}
+{% for label, value in c.details %}{{ label }}: {{ value }}
+{% endfor %}{% endif %}{% if c.button %}
+{{ c.button.label }}: {{ c.button.url }}
+{% endif %}{% if c.footnote %}
+{{ c.footnote }}
+{% endif %}
+--
+{{ brand.name }} · {{ brand.url }}

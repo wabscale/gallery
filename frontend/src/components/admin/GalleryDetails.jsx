@@ -2,7 +2,7 @@ import { useCallback } from 'react';
 import { useParams, useSearchParams, useNavigate } from 'react-router';
 import { Container, Alert, Snackbar, Tabs, Tab, Box, Skeleton, Button } from '@mui/material';
 import { alpha } from '@mui/material/styles';
-import { PhotoLibrary, Tune, BrandingWatermark, Insights, SearchOff, ArrowBack } from '@mui/icons-material';
+import { PhotoLibrary, Tune, BrandingWatermark, Insights, SearchOff, ArrowBack, Favorite } from '@mui/icons-material';
 import { ListShell, EmptyState } from './common/DataList';
 import { useGalleryEditor } from './details/useGalleryEditor';
 import DetailsHeader from './details/DetailsHeader';
@@ -10,9 +10,11 @@ import PhotosPanel from './details/PhotosPanel';
 import SettingsPanel from './details/SettingsPanel';
 import WatermarkPanel from './details/WatermarkPanel';
 import ActivityPanel from './activity/ActivityPanel';
+import ProofingPanel from './details/proofing/ProofingPanel';
+import { useProofing } from './details/proofing/useProofing';
 import { useIsMobile } from '../../hooks/useIsMobile';
 
-const TABS = ['photos', 'settings', 'watermark', 'activity'];
+const TABS = ['photos', 'settings', 'proofing', 'watermark', 'activity'];
 
 const CountPill = ({ value }) => (
   <Box
@@ -61,15 +63,18 @@ const tabSx = {
   '& .MuiTabs-indicator': { height: 3, borderRadius: '3px 3px 0 0', boxShadow: (theme) => `0 0 8px ${theme.palette.primary.main}` },
 };
 
-// Four tabs don't fit a phone at full width, so they scroll there instead.
-const EditorTabs = ({ tab, onTab, gallery }) => {
+// Five tabs don't fit a phone at full width, so they scroll there instead.
+const EditorTabs = ({ tab, onTab, gallery, submittedCount }) => {
   const isMobile = useIsMobile();
   return (
   <Tabs value={tab} onChange={(_, v) => onTab(v)} variant={isMobile ? 'scrollable' : 'fullWidth'} scrollButtons={false}
-    sx={{ ...tabSx, maxWidth: { sm: 680 } }}>
+    sx={{ ...tabSx, maxWidth: { sm: 820 } }}>
     <Tab value="photos" icon={<PhotoLibrary />} iconPosition="start"
       label={<Box sx={{ display: 'flex', alignItems: 'center' }}>Photos<CountPill value={(gallery.images || []).length} /></Box>} />
     <Tab value="settings" icon={<Tune />} iconPosition="start" label="Settings" />
+    {/* The pill counts selections clients have sent and are waiting on review */}
+    <Tab value="proofing" icon={<Favorite />} iconPosition="start"
+      label={<Box sx={{ display: 'flex', alignItems: 'center' }}>Proofing{submittedCount > 0 ? <CountPill value={submittedCount} /> : <StatusDot active={gallery.proofing_enabled} />}</Box>} />
     <Tab value="watermark" icon={<BrandingWatermark />} iconPosition="start"
       label={<Box sx={{ display: 'flex', alignItems: 'center' }}>Watermark<StatusDot active={gallery.watermark_enabled} /></Box>} />
     {/* The dot shows whether visits are currently being recorded */}
@@ -93,7 +98,7 @@ const LoadingState = () => (
         <Skeleton width="30%" />
       </Box>
     </ListShell>
-    <Skeleton variant="rounded" height={44} sx={{ mb: 3, maxWidth: 680 }} />
+    <Skeleton variant="rounded" height={44} sx={{ mb: 3, maxWidth: 820 }} />
     <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, 1fr)', sm: 'repeat(auto-fill, minmax(180px, 1fr))' }, gap: 1.5 }}>
       {Array.from({ length: 8 }, (_, i) => <Skeleton key={i} variant="rounded" sx={{ aspectRatio: '1', height: 'auto' }} />)}
     </Box>
@@ -123,6 +128,9 @@ const GalleryDetails = () => {
   const setTab = (value) => setParams({ tab: value }, { replace: true });
   const openActivity = useCallback(() => setParams({ tab: 'activity' }, { replace: true }), [setParams]);
   const enableTracking = () => editor.handleChange('collect_emails', true);
+  const proofing = useProofing(id, tab === 'proofing');
+  const { setGallery } = editor;
+  const patchGallery = useCallback((fields) => setGallery((prev) => ({ ...prev, ...fields })), [setGallery]);
 
   return (
     <Container maxWidth="xl" sx={{ py: { xs: 2.5, sm: 4 } }}>
@@ -132,7 +140,7 @@ const GalleryDetails = () => {
       {!loading && gallery && (
         <>
           <DetailsHeader gallery={gallery} saveState={editor.saveState} onCopyLink={editor.copyLink} />
-          <EditorTabs tab={tab} onTab={setTab} gallery={gallery} />
+          <EditorTabs tab={tab} onTab={setTab} gallery={gallery} submittedCount={proofing.submittedCount} />
           {/* Panels stay mounted so uploads and pending debounced edits survive tab switches */}
           <TabPanel active={tab === 'photos'}>
             <PhotosPanel
@@ -147,6 +155,10 @@ const GalleryDetails = () => {
           <TabPanel active={tab === 'settings'}>
             <SettingsPanel gallery={gallery} onChange={editor.handleChange} onCopyLink={editor.copyLink} onError={setError} onToast={setToast}
               onOpenActivity={openActivity} />
+          </TabPanel>
+          <TabPanel active={tab === 'proofing'}>
+            <ProofingPanel gallery={gallery} proofing={proofing} onChange={editor.handleChange} onPatch={patchGallery}
+              onToast={setToast} onError={setError} />
           </TabPanel>
           <TabPanel active={tab === 'watermark'}>
             <WatermarkPanel gallery={gallery} active={tab === 'watermark'} onChange={editor.handleChange} onError={setError} />

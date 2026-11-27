@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { galleriesAPI, siteAPI } from '../../services/api';
-import { useSite } from '../SiteContext';
+import { useSite, isPreviewFrame } from '../SiteContext';
 import { enabledSections } from '../layout/sections';
 import Banner from './banner/Banner';
 import FeaturedSection from './galleries/FeaturedSection';
@@ -25,7 +25,7 @@ const usePublicGalleries = () => {
 const useTrackLanding = () => {
   const tracked = useRef(false);
   useEffect(() => {
-    if (tracked.current) return;
+    if (tracked.current || isPreviewFrame()) return;
     tracked.current = true;
     siteAPI.trackLanding();
   }, []);

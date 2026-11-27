@@ -1,14 +1,18 @@
+import { useState } from 'react';
 import { Box, ButtonBase, Typography, Chip } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import { CheckCircle } from '@mui/icons-material';
 import { SITE_THEMES } from '../../../site/themes';
 import ThemePreview from './ThemePreview';
+import LivePreview from './LivePreview';
 
 const LAYOUT_NAMES = { grid: 'Uniform grid', masonry: 'Masonry', square: 'Square grid', justified: 'Justified rows', framed: 'Framed prints' };
 
-const ThemeCard = ({ spec, selected, name, accent, photos, onSelect }) => (
+const ThemeCard = ({ spec, selected, name, accent, photos, onSelect, onPreview }) => (
   <ButtonBase
     onClick={onSelect}
+    onMouseEnter={onPreview}
+    onFocus={onPreview}
     role="radio"
     aria-checked={selected}
     aria-label={`${spec.label} theme`}
@@ -41,21 +45,31 @@ const coverPhotos = (org) => org.galleries
   .slice(0, 6)
   .map((g) => `/images/thumbnails/${g.id}/${g.cover_image_id}?size=medium&raw=true`);
 
-// The five public looks, previewed with this organization's name, accent
-// and gallery covers. Individual galleries can still override the theme.
+// The public looks, previewed with this organization's name, accent and
+// gallery covers. Hovering a card re-themes the live preview of the real site.
 const ThemeTab = ({ org, editor }) => {
   const photos = coverPhotos(org);
+  const [hovered, setHovered] = useState(null);
+  const previewId = hovered || org.theme;
+  const themes = Object.values(SITE_THEMES);
+
   return (
     <Box>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
         Pick the look of your landing page and galleries. Galleries can override it in their own settings.
       </Typography>
-      <Box role="radiogroup" aria-label="Site theme"
-        sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', lg: 'repeat(3, 1fr)' }, gap: 2.5 }}>
-        {Object.values(SITE_THEMES).map((spec) => (
-          <ThemeCard key={spec.id} spec={spec} selected={org.theme === spec.id} name={org.name}
-            accent={org.accent_color} photos={photos} onSelect={() => editor.setField('theme', spec.id)} />
-        ))}
+      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 1fr) minmax(0, 1.05fr)' }, gap: 3, alignItems: 'start' }}>
+        <Box role="radiogroup" aria-label="Site theme" onMouseLeave={() => setHovered(null)}
+          sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)' }, gap: 2, order: { xs: 2, lg: 1 } }}>
+          {themes.map((spec) => (
+            <ThemeCard key={spec.id} spec={spec} selected={org.theme === spec.id} name={org.name}
+              accent={org.accent_color} photos={photos} onPreview={() => setHovered(spec.id)}
+              onSelect={() => { editor.setField('theme', spec.id); setHovered(null); }} />
+          ))}
+        </Box>
+        <Box sx={{ position: { lg: 'sticky' }, top: { lg: 24 }, order: { xs: 1, lg: 2 }, display: { xs: 'none', md: 'block' } }}>
+          <LivePreview org={org} themeId={previewId} hovering={!!hovered && hovered !== org.theme} />
+        </Box>
       </Box>
     </Box>
   );

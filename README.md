@@ -10,8 +10,114 @@ A modern photo gallery web application with Flask backend, React frontend, and D
 - Lazy loading for optimal performance
 - ZIP downloads of entire galleries
 - Admin panel for gallery and image management
+- Multiple organizations, each with its own domain, branding, landing page, team and analytics
+- Five public site themes with distinct gallery layouts
+- Configurable landing banner built from gallery covers, plus portfolio sections and a contact form
+- Client proofing: private share links where clients pick and submit their favorites
+- Super admin platform for creating, monitoring and managing organizations
 - Responsive Material UI design
 - Production-ready deployment with Traefik and Let's Encrypt
+
+## Screenshots
+
+The demo below is seeded with five organizations, one per theme, using public domain (CC0) flower
+photographs from [Wikimedia Commons](https://commons.wikimedia.org/).
+
+## Site themes
+
+Each organization picks one of five looks for its public site, and any gallery can override it.
+
+### Neon
+
+Dark and electric with glowing accents. The original look of the app. Galleries use the **uniform grid** layout.
+
+| Landing page | Gallery |
+|---|---|
+| ![Neon landing page](docs/screenshots/theme-neon-landing.jpg) | ![Neon gallery](docs/screenshots/theme-neon-gallery.jpg) |
+
+### Editorial
+
+Magazine serif headlines, airy whitespace and a Ken Burns banner. Galleries use the **masonry** layout.
+
+| Landing page | Gallery |
+|---|---|
+| ![Editorial landing page](docs/screenshots/theme-editorial-landing.jpg) | ![Editorial gallery](docs/screenshots/theme-editorial-gallery.jpg) |
+
+### Minimal
+
+Pure white, quiet type and a split banner. Photos first. Galleries use the **tight square grid** layout.
+
+| Landing page | Gallery |
+|---|---|
+| ![Minimal landing page](docs/screenshots/theme-minimal-landing.jpg) | ![Minimal gallery](docs/screenshots/theme-minimal-gallery.jpg) |
+
+### Cinema
+
+Black canvas, poster type and a mosaic banner of gallery covers. Galleries use the **justified rows** layout.
+
+| Landing page | Gallery |
+|---|---|
+| ![Cinema landing page](docs/screenshots/theme-cinema-landing.jpg) | ![Cinema gallery](docs/screenshots/theme-cinema-gallery.jpg) |
+
+### Atelier
+
+Warm paper tones and an elegant serif, with photos hung as matted prints. Galleries use the **framed prints** layout.
+
+| Landing page | Gallery |
+|---|---|
+| ![Atelier landing page](docs/screenshots/theme-atelier-landing.jpg) | ![Atelier gallery](docs/screenshots/theme-atelier-gallery.jpg) |
+
+### A full landing page
+
+Banner, featured galleries, collections with category filters, about, services, testimonials and a
+contact form. Sections can be reordered and toggled from the admin panel.
+
+<p align="center"><img src="docs/screenshots/landing-full-editorial.jpg" alt="Full Editorial landing page" width="600"></p>
+
+### Locked galleries
+
+Password and email gates show the gallery's cover photo, composed to match the theme.
+
+| Neon | Cinema | Atelier |
+|---|---|---|
+| ![Neon lock screen](docs/screenshots/lock-neon.jpg) | ![Cinema lock screen](docs/screenshots/lock-cinema.jpg) | ![Atelier lock screen](docs/screenshots/lock-atelier.jpg) |
+
+### On phones
+
+![Editorial landing, Cinema gallery and Atelier lock screen on a phone](docs/screenshots/mobile.jpg)
+
+## Client proofing
+
+Share a watermarked gallery with a private link. The client says who they are, hearts their favorites
+(up to an optional limit), adds notes and submits; the photographer sees every client's picks.
+
+| Who's choosing | Picking favorites |
+|---|---|
+| ![Identity dialog](docs/screenshots/proofing-identity.jpg) | ![Hearting photos](docs/screenshots/proofing-client.jpg) |
+| **Review and submit** | **Photographer's view** |
+| ![Review drawer](docs/screenshots/proofing-review.jpg) | ![Proofing tab in the gallery editor](docs/screenshots/admin-proofing.jpg) |
+
+## Organization admin
+
+| Dashboard | Galleries |
+|---|---|
+| ![Organization dashboard](docs/screenshots/admin-dashboard.jpg) | ![Gallery list](docs/screenshots/admin-galleries.jpg) |
+| **Site theme** | **Landing page builder** |
+| ![Theme picker with live previews](docs/screenshots/admin-site-theme.jpg) | ![Banner and section settings](docs/screenshots/admin-site-landing.jpg) |
+| **Portfolio content** | **Gallery settings** |
+| ![About, services, testimonials and contact settings](docs/screenshots/admin-site-portfolio.jpg) | ![Gallery settings](docs/screenshots/admin-gallery-settings.jpg) |
+| **Inquiries** | **Branded login** |
+| ![Inquiries inbox](docs/screenshots/admin-inquiries.jpg) | ![Login page](docs/screenshots/admin-login.jpg) |
+
+## Super admin platform
+
+| Platform overview | Organization comparison |
+|---|---|
+| ![Cross-organization analytics](docs/screenshots/platform-overview.jpg) | ![Comparison table, storage share and heatmap](docs/screenshots/platform-comparison.jpg) |
+| **Organizations** | **New organization wizard** |
+| ![Organization list](docs/screenshots/platform-organizations.jpg) | ![Create organization wizard](docs/screenshots/platform-create-org.jpg) |
+| **Organization detail** | **Custom domains** |
+| ![Organization overview](docs/screenshots/platform-org-detail.jpg) | ![Domain management](docs/screenshots/platform-org-domains.jpg) |
 
 ## Technology Stack
 

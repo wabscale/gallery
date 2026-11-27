@@ -99,7 +99,8 @@ Candlelit browns, an ember-orange accent and the soft Fraunces serif. Galleries 
 
 In **Site & branding > Theme**, hovering a theme re-themes a live, scrollable preview of the
 organization's actual landing page next to the cards, using its own photos, accent color and content.
-Clicking a theme applies it.
+Clicking a theme applies it. Super admins get the same preview when picking a theme on an organization's
+**Settings** tab, and in the *New organization* wizard, which previews a sample site.
 
 ![Hovering a theme card previews it on the live site](docs/screenshots/admin-theme-hover-preview.jpg)
 
@@ -326,7 +327,8 @@ upgrading, everyone signs in once more and sets it up.
 A super admin connects a Google account under **Platform > System**; notifications are sent from it
 through the Gmail API (send-only permission). One-time setup in Google Cloud Console:
 
-1. Enable the **Gmail API** for a project.
+1. Enable the **Gmail API** and the **Google Drive API** for a project, and under *Data Access* add the
+   `gmail.send` and `drive.readonly` scopes.
 2. Create an **OAuth client ID** of type *Web application*.
 3. Add `<PUBLIC_BASE_URL>/api/platform/email/google/callback` as an authorized redirect URI (the System
    page shows the exact value).
@@ -352,6 +354,23 @@ the organization's site theme and accent color.
 | Organization suspended or reactivated, domain added | Members with *Organization changes* on |
 | Background job failed after its retries | Super admins with *Background failures* on |
 | Inquiry auto-reply, proofing selection receipt | The visitor (toggle under *Site & branding > Portfolio*) |
+
+## Importing galleries from Google Drive
+
+Paste a Google Drive folder link in **New gallery > Import from Google Drive**. The folder is checked
+right away (title, photo count, size), the gallery is named after the folder, and the photos download in
+the background while the gallery page shows progress and fills in. Whoever started the import gets an
+email when it finishes. **Import from Google Drive** on a gallery's Photos tab adds a folder to an
+existing gallery; photos already there (same file name) are skipped, so re-importing a folder picks up
+only what is new.
+
+- The folder must be shared as "Anyone with the link", or with the Google account connected under
+  **Platform > System**. That account needs Drive access: reconnect it once after upgrading (the System
+  page says when).
+- JPEG, PNG, GIF and WebP files directly inside the folder are imported; other files are skipped.
+- Imports respect the organization's storage quota.
+- `drive.readonly` is a restricted Google scope. It works for internal apps and for the accounts you
+  approve; a public, verified app would need Google's security assessment.
 
 ## Background worker
 

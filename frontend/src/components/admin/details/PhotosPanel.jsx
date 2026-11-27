@@ -7,6 +7,8 @@ import { ListShell, EmptyState } from '../common/DataList';
 import { useIsTouch } from '../../../hooks/useIsMobile';
 import PhotoTile from './PhotoTile';
 import ProcessingBanner from './ProcessingBanner';
+import ImportDriveDialog from '../drive/ImportDriveDialog';
+import { DriveMark } from '../drive/DriveFolderField';
 import PhotoToolbar from './PhotoToolbar';
 import { DeleteImageDialog, DeleteAllDialog } from './ConfirmDialogs';
 import { RegenerateThumbnailsDialog, RegenerateWatermarksDialog } from './BatchJobDialog';
@@ -91,6 +93,7 @@ const PhotosPanel = ({ gallery, onUploadComplete, onSetCover, onToggleVisibility
   const [dialog, setDialog] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [uploadBatch, setUploadBatch] = useState(0);
+  const [driveOpen, setDriveOpen] = useState(false);
 
   useEffect(() => localStorage.setItem(DENSITY_KEY, density), [density]);
 
@@ -116,7 +119,12 @@ const PhotosPanel = ({ gallery, onUploadComplete, onSetCover, onToggleVisibility
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: { xs: 2, sm: 2.5 } }}>
       <ImageUploader galleryId={gallery.id} onUploadComplete={handleUploadComplete} />
-      <ProcessingBanner galleryId={gallery.id} refreshKey={uploadBatch} />
+      <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: { xs: -1, sm: -1.5 } }}>
+        <Button size="small" startIcon={<DriveMark size={16} />} onClick={() => setDriveOpen(true)}>Import from Google Drive</Button>
+      </Box>
+      <ProcessingBanner galleryId={gallery.id} refreshKey={uploadBatch} onPhotosChanged={onUploadComplete} />
+      <ImportDriveDialog open={driveOpen} gallery={gallery} onClose={() => setDriveOpen(false)}
+        onStarted={() => { setDriveOpen(false); setUploadBatch((n) => n + 1); }} />
 
       {images.length > 0 && (
         <PhotoToolbar

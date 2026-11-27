@@ -1,23 +1,72 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Dialog, DialogTitle, DialogContent, DialogActions, TextField, FormControlLabel, Switch,
-  Button, Alert, Box, Typography
+  Button, Alert, Box, Typography, Tabs, Tab,
 } from '@mui/material';
 import { WarningAmber } from '@mui/icons-material';
 import { GalleryCover } from './GalleryBadges';
+import DriveFolderField, { DriveMark, useDrivePreview } from '../drive/DriveFolderField';
 
 const EMPTY_GALLERY = { name: '', is_public: true, password: '' };
 
-export const CreateGalleryDialog = ({ open, onClose, onCreate }) => {
+const EmptyGalleryForm = ({ form, setForm, onSubmit }) => (
+  <>
+    <TextField fullWidth autoFocus label="Gallery Name" value={form.name} required margin="normal"
+      onChange={(e) => setForm({ ...form, name: e.target.value })}
+      onKeyDown={(e) => e.key === 'Enter' && form.name && onSubmit()} />
+    <FormControlLabel label="Public Gallery"
+      control={<Switch checked={form.is_public} onChange={(e) => setForm({ ...form, is_public: e.target.checked })} />} />
+    <TextField fullWidth type="password" label="Password (optional)" value={form.password} margin="normal"
+      onChange={(e) => setForm({ ...form, password: e.target.value })} helperText="Leave empty for no password protection" />
+  </>
+);
+
+// Gallery name follows the folder title until the admin types their own.
+const useDriveForm = (open) => {
+  const [url, setUrl] = useState('');
+  const [name, setName] = useState('');
+  const [nameEdited, setNameEdited] = useState(false);
+  const [isPublic, setIsPublic] = useState(false);
+  const preview = useDrivePreview(url);
+  useEffect(() => {
+    if (open) { setUrl(''); setName(''); setNameEdited(false); setIsPublic(false); }
+  }, [open]);
+  useEffect(() => {
+    if (preview.status === 'ready' && !nameEdited) setName(preview.preview.name);
+  }, [preview, nameEdited]);
+  return { url, setUrl, name, setName: (v) => { setName(v); setNameEdited(true); }, isPublic, setIsPublic, preview };
+};
+
+const DriveImportForm = ({ drive }) => (
+  <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 1 }}>
+    <DriveFolderField url={drive.url} onUrl={drive.setUrl} preview={drive.preview} />
+    {drive.preview.status === 'ready' && (
+      <>
+        <TextField fullWidth label="Gallery name" value={drive.name} onChange={(e) => drive.setName(e.target.value)}
+          helperText="Taken from the folder title" />
+        <FormControlLabel label="Public gallery (listed on the site)"
+          control={<Switch checked={drive.isPublic} onChange={(e) => drive.setIsPublic(e.target.checked)} />} />
+        <Typography variant="caption" color="text.secondary">
+          Photos download in the background. You can watch progress on the gallery page and get an email when it is done.
+        </Typography>
+      </>
+    )}
+  </Box>
+);
+
+export const CreateGalleryDialog = ({ open, onClose, onCreate, onCreateFromDrive }) => {
+  const [mode, setMode] = useState('empty');
   const [form, setForm] = useState(EMPTY_GALLERY);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const drive = useDriveForm(open);
+  const driveReady = drive.preview.status === 'ready' && drive.preview.preview.photo_count > 0 && drive.name.trim();
 
-  const handleCreate = async () => {
+  const run = async (action) => {
     setError('');
     setSaving(true);
     try {
-      await onCreate(form);
+      await action();
       setForm(EMPTY_GALLERY);
     } catch (err) {
       setError(err.response?.data?.error || 'Failed to create gallery');
@@ -25,40 +74,27 @@ export const CreateGalleryDialog = ({ open, onClose, onCreate }) => {
       setSaving(false);
     }
   };
+  const submit = () => run(mode === 'drive'
+    ? () => onCreateFromDrive(drive.url, drive.name.trim(), drive.isPublic)
+    : () => onCreate(form));
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
       <DialogTitle>Create New Gallery</DialogTitle>
       <DialogContent>
-        {error && <Alert severity="error" sx={{ mb: 1 }}>{error}</Alert>}
-        <TextField
-          fullWidth
-          autoFocus
-          label="Gallery Name"
-          value={form.name}
-          onChange={(e) => setForm({ ...form, name: e.target.value })}
-          onKeyDown={(e) => e.key === 'Enter' && form.name && handleCreate()}
-          margin="normal"
-          required
-        />
-        <FormControlLabel
-          control={<Switch checked={form.is_public} onChange={(e) => setForm({ ...form, is_public: e.target.checked })} />}
-          label="Public Gallery"
-        />
-        <TextField
-          fullWidth
-          type="password"
-          label="Password (optional)"
-          value={form.password}
-          onChange={(e) => setForm({ ...form, password: e.target.value })}
-          margin="normal"
-          helperText="Leave empty for no password protection"
-        />
+        <Tabs value={mode} onChange={(_, v) => { setMode(v); setError(''); }} sx={{ mb: 1, borderBottom: '1px solid', borderColor: 'divider' }}>
+          <Tab value="empty" label="Start empty" sx={{ textTransform: 'none', fontWeight: 600 }} />
+          <Tab value="drive" icon={<DriveMark size={16} />} iconPosition="start" label="Import from Google Drive"
+            sx={{ textTransform: 'none', fontWeight: 600, minHeight: 48 }} />
+        </Tabs>
+        {error && <Alert severity="error" sx={{ my: 1 }}>{error}</Alert>}
+        {mode === 'empty' ? <EmptyGalleryForm form={form} setForm={setForm} onSubmit={submit} /> : <DriveImportForm drive={drive} />}
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose}>Cancel</Button>
-        <Button variant="contained" onClick={handleCreate} disabled={!form.name || saving}>
-          {saving ? 'Creating...' : 'Create'}
+        <Button variant="contained" onClick={submit} disabled={saving || (mode === 'drive' ? !driveReady : !form.name)}>
+          {saving ? 'Creating...' : mode === 'drive' && driveReady
+            ? `Create and import ${drive.preview.preview.photo_count} photos` : 'Create'}
         </Button>
       </DialogActions>
     </Dialog>

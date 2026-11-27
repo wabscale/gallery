@@ -122,6 +122,10 @@ export const galleriesAPI = {
   getAccessLogs: (id, page = 1, perPage = 50) => api.get(`/admin/galleries/${id}/access-logs`, { params: { page, per_page: perPage } }),
   clearCache: (id, type) => api.post(`/admin/galleries/${id}/clear-cache`, { type }),
   moveToOrganization: (id, organizationId) => api.post(`/admin/galleries/${id}/move`, { organization_id: organizationId }),
+  // Google Drive folder imports
+  drivePreview: (url) => api.post('/admin/galleries/drive-preview', { url }),
+  createFromDrive: (url, name, isPublic) => api.post('/admin/galleries/import-drive', { url, name, is_public: isPublic }),
+  importFromDrive: (id, url) => api.post(`/admin/galleries/${id}/import-drive`, { url }),
 };
 
 // Client favorites on a proofing gallery (public side).

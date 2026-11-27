@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { Box, Button, Typography, Alert, TextField, Avatar, Dialog, DialogTitle, DialogContent, DialogActions, CircularProgress, Tooltip, IconButton } from '@mui/material';
 import { alpha } from '@mui/material/styles';
-import { MailOutline, Send, LinkOff, ContentCopy, Check, Refresh } from '@mui/icons-material';
+import { MailOutline, Send, LinkOff, ContentCopy, Check, Refresh, CheckCircle } from '@mui/icons-material';
 import { SectionCard } from '../../details/fields';
 import { platformAPI } from '../../../../services/api';
 import { formatRelative } from '../../common/format';
@@ -44,7 +44,7 @@ const SetupGuide = ({ status }) => (
       {status.smtp_configured && ` Meanwhile, email is delivered through SMTP (${status.smtp_host}).`}
     </Alert>
     <Box component="ol" sx={{ m: 0, pl: 2.5, '& li': { mb: 1, typography: 'body2' } }}>
-      <li>In Google Cloud Console, enable the <strong>Gmail API</strong> for a project.</li>
+      <li>In Google Cloud Console, enable the <strong>Gmail API</strong> and the <strong>Google Drive API</strong> for a project.</li>
       <li>Create an <strong>OAuth client ID</strong> of type <em>Web application</em>.</li>
       <li>Add this <strong>authorized redirect URI</strong>:<Box sx={{ mt: 1 }}><CopyField value={status.redirect_uri} /></Box></li>
       <li>Set <code>GOOGLE_CLIENT_ID</code> and <code>GOOGLE_CLIENT_SECRET</code> in <code>.env</code> and restart the backend and worker.</li>
@@ -55,7 +55,7 @@ const SetupGuide = ({ status }) => (
 const ConnectPrompt = ({ status, onConnect, busy }) => (
   <Box sx={{ textAlign: 'center', py: 2 }}>
     <Typography variant="body2" color="text.secondary" sx={{ mb: 2.5, maxWidth: 440, mx: 'auto' }}>
-      Sign in with the Google account notifications should come from. The platform only asks for permission to send email.
+      Sign in with the Google account notifications should come from. The platform asks to send email and to read Drive folders you import.
     </Typography>
     <Button variant="outlined" size="large" startIcon={busy ? <CircularProgress size={18} /> : <GoogleMark />} onClick={onConnect} disabled={busy}
       sx={{ px: 3, py: 1.25, bgcolor: 'background.paper', color: 'text.primary', borderColor: 'divider' }}>
@@ -89,7 +89,18 @@ const TestEmail = () => {
   );
 };
 
-const Connected = ({ account, onReconnect, onDisconnect }) => (
+const DriveStatus = ({ enabled, onReconnect }) => (enabled ? (
+  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 2, color: 'success.main' }}>
+    <CheckCircle fontSize="small" />
+    <Typography variant="body2" fontWeight={600}>Google Drive imports enabled</Typography>
+  </Box>
+) : (
+  <Alert severity="info" sx={{ mt: 2 }} action={<Button color="inherit" size="small" startIcon={<Refresh />} onClick={onReconnect}>Reconnect</Button>}>
+    Reconnect this account to allow importing galleries from Google Drive folders. Google will ask for read-only Drive access.
+  </Alert>
+));
+
+const Connected = ({ account, driveEnabled, onReconnect, onDisconnect }) => (
   <Box>
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
       <Avatar sx={{ width: 48, height: 48, bgcolor: (t) => alpha(t.palette.success.main, 0.15), color: 'success.main', fontWeight: 700 }}>
@@ -109,6 +120,7 @@ const Connected = ({ account, onReconnect, onDisconnect }) => (
         Last delivery failed {formatRelative(account.last_error_at)}: {account.last_error}
       </Alert>
     )}
+    <DriveStatus enabled={driveEnabled} onReconnect={onReconnect} />
   </Box>
 );
 
@@ -150,12 +162,12 @@ const EmailAccountCard = () => {
   };
 
   return (
-    <SectionCard icon={<MailOutline />} title="Email delivery" subtitle="Notifications are sent through the Gmail API from a connected Google account">
+    <SectionCard icon={<MailOutline />} title="Google account" subtitle="Sends notification email (Gmail API) and imports galleries from Google Drive">
       <CallbackNotice />
       {!status && <CircularProgress size={24} />}
       {status && !status.google_configured && !status.account && <SetupGuide status={status} />}
       {status && status.google_configured && !status.account && <ConnectPrompt status={status} onConnect={connect} busy={busy} />}
-      {status?.account && <Connected account={status.account} onReconnect={connect} onDisconnect={() => setConfirm(true)} />}
+      {status?.account && <Connected account={status.account} driveEnabled={status.drive_enabled} onReconnect={connect} onDisconnect={() => setConfirm(true)} />}
       {status?.transport && <TestEmail />}
       <Dialog open={confirm} onClose={() => setConfirm(false)} maxWidth="xs" fullWidth>
         <DialogTitle>Disconnect {status?.account?.email}?</DialogTitle>

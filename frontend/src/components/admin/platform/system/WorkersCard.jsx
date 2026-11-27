@@ -8,7 +8,7 @@ import { formatRelative, serverTime } from '../../common/format';
 
 const POLL_MS = 4000;
 const STALE_MS = 90 * 1000;
-const QUEUE_LABELS = { emails: 'Emails', images: 'Photo processing', zips: 'ZIP archives', maintenance: 'Maintenance' };
+const QUEUE_LABELS = { emails: 'Emails', images: 'Photo processing', imports: 'Drive imports', zips: 'ZIP archives', maintenance: 'Maintenance' };
 
 const useSystem = () => {
   const [system, setSystem] = useState(null);

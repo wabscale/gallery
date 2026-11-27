@@ -49,6 +49,11 @@ const useGalleryData = () => {
     navigate(`/admin/galleries/${response.data.id}`);
   };
 
+  const createFromDrive = async (url, name, isPublic) => {
+    const response = await galleriesAPI.createFromDrive(url, name, isPublic);
+    navigate(`/admin/galleries/${response.data.id}?tab=photos`);
+  };
+
   const remove = async (gallery) => {
     try {
       await galleriesAPI.delete(gallery.id);
@@ -71,13 +76,13 @@ const useGalleryData = () => {
     onDelete: setDeleteTarget,
   };
 
-  return { galleries, loading, error, setError, toast, setToast, deleteTarget, setDeleteTarget, create, remove, handlers };
+  return { galleries, loading, error, setError, toast, setToast, deleteTarget, setDeleteTarget, create, createFromDrive, remove, handlers };
 };
 
 const GalleryManager = () => {
   const {
     galleries, loading, error, setError, toast, setToast,
-    deleteTarget, setDeleteTarget, create, remove, handlers,
+    deleteTarget, setDeleteTarget, create, createFromDrive, remove, handlers,
   } = useGalleryData();
   // The dashboard's "New gallery" shortcut links here with ?new=1
   const [params, setParams] = useSearchParams();
@@ -133,7 +138,7 @@ const GalleryManager = () => {
         onClearFilters={() => { setSearch(''); setFilter('all'); }}
       />
 
-      <CreateGalleryDialog open={createOpen} onClose={() => setCreateOpen(false)} onCreate={create} />
+      <CreateGalleryDialog open={createOpen} onClose={() => setCreateOpen(false)} onCreate={create} onCreateFromDrive={createFromDrive} />
       <DeleteGalleryDialog gallery={deleteTarget} onClose={() => setDeleteTarget(null)} onConfirm={remove} />
       <Snackbar
         open={!!toast}

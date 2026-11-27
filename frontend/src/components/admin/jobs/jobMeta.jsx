@@ -1,9 +1,10 @@
-import { MailOutline, ImageOutlined, FolderZipOutlined, BuildOutlined } from '@mui/icons-material';
+import { MailOutline, ImageOutlined, FolderZipOutlined, BuildOutlined, CloudDownloadOutlined } from '@mui/icons-material';
 
 export const KINDS = {
   email: { label: 'Email', icon: <MailOutline /> },
   image: { label: 'Photo processing', icon: <ImageOutlined /> },
   zip: { label: 'ZIP archive', icon: <FolderZipOutlined /> },
+  import: { label: 'Drive import', icon: <CloudDownloadOutlined /> },
   maintenance: { label: 'Maintenance', icon: <BuildOutlined /> },
 };
 

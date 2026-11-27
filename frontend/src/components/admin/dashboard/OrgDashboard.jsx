@@ -8,6 +8,7 @@ import { useAuth } from '../../../hooks/useAuth';
 import { useAdminOrg } from '../../../hooks/useAdminOrg';
 import { RangeToggle } from '../charts';
 import { ListShell } from '../common/DataList';
+import JobIssuesCallout from './JobIssuesCallout';
 import OrgAnalyticsView from './OrgAnalyticsView';
 
 const RANGE_KEY = 'adminDashboardRange';
@@ -97,6 +98,7 @@ const OrgDashboard = () => {
       <Header org={org} user={user} days={days} onDays={changeDays} />
       <QuickActions isOrgAdmin={user.is_org_admin} />
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+      <JobIssuesCallout />
       <OrgAnalyticsView data={data} loading={loading} days={days}
         galleryHref={(g) => `/admin/galleries/${g.id}`} inquiriesHref="/admin/inquiries" />
     </Container>

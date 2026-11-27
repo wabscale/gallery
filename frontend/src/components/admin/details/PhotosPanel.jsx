@@ -6,6 +6,7 @@ import ImageUploader from '../ImageUploader';
 import { ListShell, EmptyState } from '../common/DataList';
 import { useIsTouch } from '../../../hooks/useIsMobile';
 import PhotoTile from './PhotoTile';
+import ProcessingBanner from './ProcessingBanner';
 import PhotoToolbar from './PhotoToolbar';
 import { DeleteImageDialog, DeleteAllDialog } from './ConfirmDialogs';
 import { RegenerateThumbnailsDialog, RegenerateWatermarksDialog } from './BatchJobDialog';
@@ -89,8 +90,14 @@ const PhotosPanel = ({ gallery, onUploadComplete, onSetCover, onToggleVisibility
   const [density, setDensity] = useState(() => localStorage.getItem(DENSITY_KEY) || 'comfortable');
   const [dialog, setDialog] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [uploadBatch, setUploadBatch] = useState(0);
 
   useEffect(() => localStorage.setItem(DENSITY_KEY, density), [density]);
+
+  const handleUploadComplete = (...args) => {
+    setUploadBatch((n) => n + 1);
+    return onUploadComplete(...args);
+  };
 
   const visible = useVisiblePhotos(images, search, filter);
   const viewer = usePhotoViewer(visible);
@@ -108,7 +115,8 @@ const PhotosPanel = ({ gallery, onUploadComplete, onSetCover, onToggleVisibility
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: { xs: 2, sm: 2.5 } }}>
-      <ImageUploader galleryId={gallery.id} onUploadComplete={onUploadComplete} />
+      <ImageUploader galleryId={gallery.id} onUploadComplete={handleUploadComplete} />
+      <ProcessingBanner galleryId={gallery.id} refreshKey={uploadBatch} />
 
       {images.length > 0 && (
         <PhotoToolbar

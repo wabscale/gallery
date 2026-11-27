@@ -1,7 +1,7 @@
 import { Grid, Box } from '@mui/material';
 import {
   Person, Sell, FormatQuote, MailOutline, Share, Notes, Event,
-  AlternateEmail, ToggleOn, Image as ImageIcon,
+  AlternateEmail, ToggleOn, Image as ImageIcon, MarkEmailRead, Reply, Favorite,
 } from '@mui/icons-material';
 import { SectionCard, SwitchRow, DebouncedTextField } from '../details/fields';
 import ItemListEditor from './ItemListEditor';
@@ -60,6 +60,15 @@ const ContactCard = ({ contact, editor }) => (
   </SectionCard>
 );
 
+const VisitorEmailsCard = ({ emails, editor }) => (
+  <SectionCard icon={<MarkEmailRead />} title="Emails to visitors" subtitle="Sent in your site's theme, with replies coming back to you" flush>
+    <SwitchRow icon={<Reply />} label="Auto-reply to inquiries" description="Confirm to the sender that their message arrived"
+      checked={emails.contact_auto_reply} onChange={(v) => editor.patchSetting('emails', { contact_auto_reply: v })} />
+    <SwitchRow icon={<Favorite />} label="Proofing receipts" description="Confirm to clients that their photo selection was received"
+      checked={emails.proofing_receipt} onChange={(v) => editor.patchSetting('emails', { proofing_receipt: v })} />
+  </SectionCard>
+);
+
 const SocialCard = ({ social, footer, editor }) => (
   <SectionCard icon={<Share />} title="Social & footer" subtitle="Handles or full links; shown in the footer and contact section">
     <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 1.5 }}>
@@ -92,6 +101,7 @@ const PortfolioTab = ({ org, editor }) => {
       </Grid>
       <Grid size={{ xs: 12, md: 5 }} sx={{ display: 'flex', flexDirection: 'column', gap: { xs: 2, sm: 2.5 } }}>
         <ContactCard contact={settings.contact} editor={editor} />
+        <VisitorEmailsCard emails={settings.emails} editor={editor} />
         <SocialCard social={settings.social} footer={settings.footer_text} editor={editor} />
       </Grid>
     </Grid>

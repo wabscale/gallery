@@ -74,6 +74,26 @@ export const authAPI = {
   logout: () => api.post('/auth/logout'),
   me: () => api.get('/auth/me'),
   context: () => api.get('/auth/context'),
+  // Second step of sign-in (two-factor)
+  pending: () => api.get('/auth/2fa/pending'),
+  setupDetails: () => api.get('/auth/2fa/setup'),
+  confirmSetup: (code) => api.post('/auth/2fa/setup', { code }),
+  verify: (code) => api.post('/auth/2fa/verify', { code }),
+  verifyRecovery: (recoveryCode) => api.post('/auth/2fa/verify', { recovery_code: recoveryCode }),
+};
+
+export const accountAPI = {
+  get: () => api.get('/account'),
+  changePassword: (currentPassword, newPassword) =>
+    api.put('/account/password', { current_password: currentPassword, new_password: newPassword }),
+  regenerateRecoveryCodes: (code) => api.post('/account/recovery-codes', { code }),
+  updateNotifications: (prefs) => api.put('/account/notifications', prefs),
+};
+
+// Background job activity for the current organization.
+export const jobsAPI = {
+  list: (params = {}) => api.get('/admin/jobs', { params }),
+  retry: (id) => api.post(`/admin/jobs/${id}/retry`),
 };
 
 // -- public site ---------------------------------------------------------------
@@ -185,4 +205,12 @@ export const platformAPI = {
   updateUser: (id, data) => api.put(`/platform/users/${id}`, data),
   deleteUser: (id) => api.delete(`/platform/users/${id}`),
   auditLogs: (page = 1, organizationId) => api.get('/platform/audit-logs', { params: { page, organization_id: organizationId || undefined } }),
+  resetTwoFactor: (id) => api.post(`/platform/users/${id}/reset-2fa`),
+  jobs: (params = {}) => api.get('/platform/jobs', { params }),
+  retryJob: (id) => api.post(`/platform/jobs/${id}/retry`),
+  system: () => api.get('/platform/system'),
+  emailStatus: () => api.get('/platform/email'),
+  connectGoogle: () => api.post('/platform/email/google/start'),
+  disconnectEmail: () => api.delete('/platform/email/google'),
+  sendTestEmail: (to) => api.post('/platform/email/test', { to }),
 };

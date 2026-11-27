@@ -20,6 +20,9 @@ const OrganizationList = lazy(() => import('./components/admin/platform/Organiza
 const OrganizationDetail = lazy(() => import('./components/admin/platform/OrganizationDetail'));
 const PlatformUsers = lazy(() => import('./components/admin/platform/PlatformUsers'));
 const AuditLogPage = lazy(() => import('./components/admin/platform/AuditLogPage'));
+const SystemPage = lazy(() => import('./components/admin/platform/SystemPage'));
+const ActivityPage = lazy(() => import('./components/admin/jobs/ActivityPage'));
+const AccountPage = lazy(() => import('./components/admin/account/AccountPage'));
 
 const ThemeContext = createContext(null);
 
@@ -105,6 +108,8 @@ function App() {
             <Route path="galleries/:id" element={<GalleryDetails />} />
             <Route path="inquiries" element={<Inquiries />} />
             <Route path="team" element={<Team />} />
+            <Route path="activity" element={<ActivityPage />} />
+            <Route path="account" element={<AccountPage />} />
             <Route element={<RequireOrgAdmin />}>
               <Route path="site" element={<SiteEditor />} />
             </Route>
@@ -116,6 +121,7 @@ function App() {
               <Route path="organizations/:id" element={<OrganizationDetail />} />
               <Route path="users" element={<PlatformUsers />} />
               <Route path="audit" element={<AuditLogPage />} />
+              <Route path="system" element={<SystemPage />} />
             </Route>
             <Route path="*" element={<Navigate to="/admin" replace />} />
           </Route>

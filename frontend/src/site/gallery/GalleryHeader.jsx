@@ -36,8 +36,11 @@ const DownloadButton = ({ download }) => {
         startIcon={download.status === 'ready' ? <CheckCircle /> : <Download />}
         sx={{ whiteSpace: 'nowrap', position: 'relative', overflow: 'hidden' }}
       >
-        {DOWNLOAD_LABELS[download.status]}
-        {busy && <LinearProgress sx={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 3, bgcolor: 'transparent' }} color="inherit" />}
+        {download.status === 'processing' && download.progress > 0 ? `Preparing ZIP ${download.progress}%` : DOWNLOAD_LABELS[download.status]}
+        {busy && (
+          <LinearProgress variant={download.progress > 0 ? 'determinate' : 'indeterminate'} value={download.progress}
+            sx={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 3, bgcolor: 'transparent' }} color="inherit" />
+        )}
       </Button>
       {download.status === 'processing' && (
         <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 0.75, textAlign: 'center' }}>

@@ -7,7 +7,7 @@ import {
 import { alpha } from '@mui/material/styles';
 import {
   SpaceDashboard, PhotoLibrary, Groups, Palette, Logout, LightMode, DarkMode, Menu as MenuIcon,
-  Inbox, Domain, ManageAccounts, History, UnfoldMore, Check, OpenInNew, Insights,
+  Inbox, Domain, ManageAccounts, History, UnfoldMore, Check, OpenInNew, Insights, Bolt, Dns,
 } from '@mui/icons-material';
 import { useAuth } from '../../hooks/useAuth';
 import { useAdminOrg } from '../../hooks/useAdminOrg';
@@ -22,12 +22,14 @@ const ORG_NAV = [
   { label: 'Inquiries', path: '/admin/inquiries', icon: <Inbox /> },
   { label: 'Site & branding', path: '/admin/site', icon: <Palette />, orgAdmin: true },
   { label: 'Team', path: '/admin/team', icon: <Groups /> },
+  { label: 'Activity', path: '/admin/activity', icon: <Bolt /> },
 ];
 
 const PLATFORM_NAV = [
   { label: 'Overview', path: '/admin/platform', icon: <Insights /> },
   { label: 'Organizations', path: '/admin/platform/organizations', icon: <Domain /> },
   { label: 'All users', path: '/admin/platform/users', icon: <ManageAccounts /> },
+  { label: 'System', path: '/admin/platform/system', icon: <Dns /> },
   { label: 'Audit log', path: '/admin/platform/audit', icon: <History /> },
 ];
 
@@ -161,6 +163,11 @@ const UserFooter = () => {
   return (
     <Box sx={{ p: 1.5, borderTop: '1px solid', borderColor: 'divider' }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, px: 0.5 }}>
+        <Tooltip title="Account and security">
+        <Box component="button" onClick={() => navigate('/admin/account')} aria-label="Account and security"
+          sx={{ display: 'flex', alignItems: 'center', gap: 1.25, flex: 1, minWidth: 0, p: 0.5, ml: -0.5, border: 0, borderRadius: 1.5,
+            bgcolor: 'transparent', color: 'inherit', font: 'inherit', textAlign: 'left', cursor: 'pointer',
+            '@media (hover: hover)': { '&:hover': { bgcolor: 'action.hover' } } }}>
         <Avatar sx={{ width: 32, height: 32, fontSize: '0.85rem', fontWeight: 700, bgcolor: (t) => alpha(t.palette.secondary.main, 0.15), color: 'secondary.main' }}>
           {user?.username?.slice(0, 1).toUpperCase()}
         </Avatar>
@@ -170,6 +177,8 @@ const UserFooter = () => {
             {user?.is_super_admin ? 'Super admin' : user?.role === 'editor' ? 'Editor' : 'Admin'}
           </Typography>
         </Box>
+        </Box>
+        </Tooltip>
         {org?.primary_domain !== undefined && (
           <Tooltip title="View public site">
             <IconButton size="small" component="a" target="_blank" rel="noopener noreferrer"

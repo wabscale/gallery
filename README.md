@@ -258,6 +258,14 @@ upgrading, everyone signs in once more and sets it up.
 - A super admin can reset someone's two-factor from *All users* or an organization's *Members* tab.
   That signs the user out everywhere and they enroll again at next sign-in.
 
+| Setup: why and how | Scan with an authenticator app |
+|---|---|
+| ![Two-factor setup introduction](docs/screenshots/2fa-setup-intro.jpg) | ![QR code and manual key](docs/screenshots/2fa-setup-scan.jpg) |
+| **Save recovery codes** | **Signing in with a code** |
+| ![Recovery codes with copy and download](docs/screenshots/2fa-setup-codes.jpg) | ![Six-digit code entry](docs/screenshots/2fa-challenge.jpg) |
+| **Account and notification settings** | **Super admin reset** |
+| ![Account page](docs/screenshots/admin-account.jpg) | ![Reset two-factor dialog](docs/screenshots/platform-reset-2fa.jpg) |
+
 ## Email notifications
 
 A super admin connects a Google account under **Platform > System**; notifications are sent from it
@@ -271,6 +279,12 @@ through the Gmail API (send-only permission). One-time setup in Google Cloud Con
 
 `SMTP_*` settings are an optional fallback used only while no Google account is connected. Emails use
 the organization's site theme and accent color.
+
+| Security (Neon) | New inquiry (Atelier) | Auto-reply (Cinema) |
+|---|---|---|
+| ![Two-factor enabled email](docs/screenshots/email-security-neon.jpg) | ![New inquiry email](docs/screenshots/email-inquiry-atelier.jpg) | ![Inquiry auto-reply email](docs/screenshots/email-autoreply-cinema.jpg) |
+| **Client selection (Editorial)** | **Client receipt (Editorial)** | |
+| ![Proofing selection email](docs/screenshots/email-proofing-editorial.jpg) | ![Proofing receipt email](docs/screenshots/email-receipt-editorial.jpg) | |
 
 | Email | Sent to |
 |---|---|
@@ -296,6 +310,12 @@ shortly after a gallery changes, so most downloads start instantly.
 
 If the worker is down, uploads still work: images are rendered on first view, and email and ZIP jobs
 wait in the queue. Follow it with `just logs-worker`.
+
+| Live processing after an upload | Activity with job details |
+|---|---|
+| ![Processing banner in the gallery editor](docs/screenshots/jobs-processing-banner.jpg) | ![Activity page with an expanded job](docs/screenshots/jobs-activity-detail.jpg) |
+| **Platform system page** | **ZIP build progress for visitors** |
+| ![Email delivery, workers, queues and jobs](docs/screenshots/platform-system.jpg) | ![Download button showing build progress](docs/screenshots/zip-progress.jpg) |
 
 ## Project Structure
 

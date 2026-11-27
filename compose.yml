@@ -67,6 +67,16 @@ services:
       MAX_UPLOAD_SIZE: ${MAX_UPLOAD_SIZE:-524288000}
       CHUNK_SIZE: ${CHUNK_SIZE:-5242880}
       DOMAIN: ${DOMAIN}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_SECURITY: ${SMTP_SECURITY:-starttls}
+      MAIL_FROM: ${MAIL_FROM:-}
+      MAIL_FROM_NAME: ${MAIL_FROM_NAME:-Gallery}
       TRAEFIK_DYNAMIC_DIR: /app/traefik-dynamic
       TZ: America/New_York
     volumes:
@@ -129,6 +139,37 @@ services:
       - "traefik.http.middlewares.download-ratelimit.ratelimit.sourcecriterion.ipstrategy.depth=1"
       # Service
       - "traefik.http.services.backend.loadbalancer.server.port=8000"
+
+  worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: gallery-worker
+    restart: unless-stopped
+    command: ["python", "worker.py"]
+    environment:
+      FLASK_ENV: ${FLASK_ENV:-production}
+      SECRET_KEY: ${SECRET_KEY}
+      DATABASE_URL: mysql+pymysql://${MARIADB_USER}:${MARIADB_PASSWORD}@mariadb:3306/${MARIADB_DATABASE}
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
+      DOMAIN: ${DOMAIN}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_SECURITY: ${SMTP_SECURITY:-starttls}
+      MAIL_FROM: ${MAIL_FROM:-}
+      MAIL_FROM_NAME: ${MAIL_FROM_NAME:-Gallery}
+      TZ: America/New_York
+    volumes:
+      - gallery-data:/app/data
+    networks:
+      - gallery-network
+    depends_on:
+      - backend
 
   frontend:
     build:

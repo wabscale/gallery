@@ -33,15 +33,46 @@ def _configure_logging(app):
         app.logger.setLevel(logging.INFO)
 
 
+def _configure_login(app):
+    login_manager.login_view = 'admin.login'
+    # 'basic', not 'strong': strong mode ties a login to the client IP and logs
+    # the user out whenever it changes, which mobile networks do constantly
+    # (carrier NAT, IPv6 address rotation, Wi-Fi to cellular handoffs).
+    login_manager.session_protection = app.config['SESSION_PROTECTION']
+
+    @login_manager.user_loader
+    def load_user(user_id):
+        # IDs are "<id>:<session_token>" (see Admin.get_id). Logins from before
+        # two-factor existed carry a bare id and must sign in again.
+        admin_id, _, token = user_id.partition(':')
+        admin = db.session.get(Admin, int(admin_id)) if admin_id.isdigit() else None
+        if admin is None or not token or token != admin.session_token:
+            return None
+        return admin
+
+
+def _startup(app):
+    db.create_all()
+
+    from app.migrations import run_migrations
+    run_migrations()
+
+    from app.services.traefik_sync import sync_traefik_domains
+    sync_traefik_domains()
+
+
 def _register_blueprints(app):
     from app.api import (
-        galleries, admin_galleries, images, admin, downloads, site, org_admin, platform, proofing,
+        galleries, admin_galleries, images, admin, downloads, site, org_admin, platform, proofing, account, jobs,
+        platform_email,
     )
-    for module in (galleries, admin_galleries, images, admin, downloads, site, org_admin, platform, proofing):
+    for module in (galleries, admin_galleries, images, admin, downloads, site, org_admin, platform, proofing,
+                   account, jobs, platform_email):
         app.register_blueprint(module.bp)
 
 
-def create_app(config_name=None):
+def create_app(config_name=None, run_startup=True):
+    """run_startup=False skips schema migrations and Traefik sync (the worker uses it)."""
     if config_name is None:
         config_name = os.environ.get('FLASK_ENV', 'production')
 
@@ -67,27 +98,14 @@ def create_app(config_name=None):
     cache.init_app(app)
     CORS(app, origins=app.config['CORS_ORIGINS'], supports_credentials=True)
 
-    login_manager.login_view = 'admin.login'
-    # 'basic', not 'strong': strong mode ties a login to the client IP and logs
-    # the user out whenever it changes, which mobile networks do constantly
-    # (carrier NAT, IPv6 address rotation, Wi-Fi to cellular handoffs).
-    login_manager.session_protection = app.config['SESSION_PROTECTION']
-
-    @login_manager.user_loader
-    def load_user(user_id):
-        return db.session.get(Admin, int(user_id))
+    _configure_login(app)
 
     with app.app_context():
         for key in ('GALLERY_DATA_PATH', 'TEMP_UPLOAD_PATH', 'ZIP_OUTPUT_PATH', 'ORG_DATA_PATH'):
             os.makedirs(app.config[key], exist_ok=True)
 
-        db.create_all()
-
-        from app.migrations import run_migrations
-        run_migrations()
-
-        from app.services.traefik_sync import sync_traefik_domains
-        sync_traefik_domains()
+        if run_startup:
+            _startup(app)
 
         _register_blueprints(app)
 

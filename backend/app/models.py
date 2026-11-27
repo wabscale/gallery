@@ -21,6 +21,8 @@ class Organization(db.Model):
     favicon_filename = db.Column(db.String(255), nullable=True)
     portrait_filename = db.Column(db.String(255), nullable=True)
     storage_quota_mb = db.Column(db.Integer, nullable=True)
+    # Highest storage warning already emailed (0, 80 or 100 percent).
+    quota_alert_level = db.Column(db.Integer, default=0, nullable=False)
     settings = db.Column(db.JSON, nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
@@ -69,6 +71,15 @@ class Admin(UserMixin, db.Model):
     role = db.Column(db.String(20), default='admin', nullable=False)
     last_login_at = db.Column(db.DateTime, nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    # Part of the login cookie; rotating it signs the user out everywhere.
+    session_token = db.Column(db.String(64), nullable=True)
+    totp_secret = db.Column(db.String(64), nullable=True)
+    totp_enabled = db.Column(db.Boolean, default=False, nullable=False)
+    totp_enabled_at = db.Column(db.DateTime, nullable=True)
+    totp_last_counter = db.Column(db.BigInteger, nullable=True)
+    recovery_codes = db.Column(db.JSON, nullable=True)
+    notification_prefs = db.Column(db.JSON, nullable=True)
+    password_changed_at = db.Column(db.DateTime, nullable=True)
 
     # Galleries belong to their organization, so removing a user must not
     # take the galleries with it; the user API reassigns ownership first.
@@ -81,6 +92,11 @@ class Admin(UserMixin, db.Model):
     @property
     def is_org_admin(self):
         return self.is_super_admin or self.role == 'admin'
+
+    def get_id(self):
+        # Flask-Login stores this in the session and remember cookie, so a
+        # rotated session_token invalidates every existing login.
+        return f'{self.id}:{self.session_token}'
 
 
 class Gallery(db.Model):
@@ -273,6 +289,53 @@ class Inquiry(db.Model):
     is_archived = db.Column(db.Boolean, default=False, nullable=False)
     ip_address = db.Column(db.String(45), nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+
+
+class JobRun(db.Model):
+    """A background job as the admin UI sees it: what, for whom, how far along."""
+    __tablename__ = 'job_runs'
+    __table_args__ = (
+        db.Index('idx_jobrun_org_created', 'organization_id', 'created_at'),
+        db.Index('idx_jobrun_status_created', 'status', 'created_at'),
+    )
+
+    KINDS = ('email', 'image', 'zip', 'maintenance')
+    ACTIVE = ('queued', 'scheduled', 'running', 'retrying')
+
+    id = db.Column(db.Integer, primary_key=True)
+    kind = db.Column(db.String(20), nullable=False)
+    title = db.Column(db.String(255), nullable=False)
+    organization_id = db.Column(db.Integer, nullable=True)
+    gallery_id = db.Column(db.Integer, nullable=True, index=True)
+    rq_job_id = db.Column(db.String(64), nullable=True, index=True)
+    status = db.Column(db.String(20), default='queued', nullable=False)
+    progress = db.Column(db.Integer, default=0, nullable=False)
+    detail = db.Column(db.String(500), nullable=True)
+    error = db.Column(db.Text, nullable=True)
+    attempts = db.Column(db.Integer, default=0, nullable=False)
+    meta = db.Column(db.JSON, nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    started_at = db.Column(db.DateTime, nullable=True)
+    finished_at = db.Column(db.DateTime, nullable=True)
+
+
+class MailAccount(db.Model):
+    """The Google account the platform sends email from (a single row)."""
+    __tablename__ = 'mail_accounts'
+
+    id = db.Column(db.Integer, primary_key=True)
+    provider = db.Column(db.String(20), default='gmail', nullable=False)
+    email = db.Column(db.String(255), nullable=False)
+    display_name = db.Column(db.String(255), nullable=True)
+    refresh_token_encrypted = db.Column(db.Text, nullable=False)
+    access_token_encrypted = db.Column(db.Text, nullable=True)
+    access_token_expires_at = db.Column(db.DateTime, nullable=True)
+    connected_by_id = db.Column(db.Integer, nullable=True)
+    connected_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    last_used_at = db.Column(db.DateTime, nullable=True)
+    last_error = db.Column(db.Text, nullable=True)
+    last_error_at = db.Column(db.DateTime, nullable=True)
+    sent_count = db.Column(db.Integer, default=0, nullable=False)
 
 
 class SchemaMigration(db.Model):

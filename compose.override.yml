@@ -23,6 +23,7 @@ services:
       FLASK_DEBUG: "1"
       # Dev routing ignores the Host header, so no per-domain routes are needed.
       TRAEFIK_DYNAMIC_DIR: ""
+      PUBLIC_BASE_URL: http://localhost
     volumes:
       - ./backend:/app
     labels:
@@ -31,6 +32,13 @@ services:
       - "traefik.http.routers.backend-dev.entrypoints=web"
       - "traefik.http.routers.backend-dev.service=backend-dev"
       - "traefik.http.services.backend-dev.loadbalancer.server.port=8000"
+
+  worker:
+    environment:
+      FLASK_ENV: development
+      PUBLIC_BASE_URL: http://localhost
+    volumes:
+      - ./backend:/app
 
   frontend:
     build:

@@ -20,6 +20,10 @@ dependencies = [
     "python-dotenv==1.0.1",
     "cairosvg==2.9.0",
     "tzdata==2026.5",
+    "rq==3.0.0",
+    "pyotp==2.12.2",
+    "segno==1.6.6",
+    "cryptography==50.0.2",
 ]
 
 [project.optional-dependencies]

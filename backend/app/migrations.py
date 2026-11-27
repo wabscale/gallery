@@ -16,7 +16,7 @@ from flask import current_app
 from sqlalchemy import inspect, text
 
 from app.models import (
-    db, Admin, Gallery, GalleryCredit, Organization, OrganizationDomain, SchemaMigration, SiteSettings,
+    db, Gallery, GalleryCredit, Organization, OrganizationDomain, SchemaMigration, SiteSettings,
 )
 from app.services.org_settings import clean_settings, normalize_domain, is_valid_domain
 from app.utils.helpers import slugify
@@ -138,11 +138,12 @@ def assign_legacy_records():
         text('UPDATE galleries SET organization_id = :org WHERE organization_id IS NULL'), {'org': org.id})
     # Before organizations existed every admin could manage everything, so
     # they keep that reach as super admins with the default org as home.
-    if not Admin.query.filter_by(is_super_admin=True).first():
-        for admin in Admin.query.filter(Admin.organization_id.is_(None)).all():
-            admin.is_super_admin = True
-            admin.organization_id = org.id
-            admin.role = 'admin'
+    # Raw SQL: the Admin model includes columns added by later migrations.
+    has_super = db.session.execute(text('SELECT 1 FROM admins WHERE is_super_admin = 1 LIMIT 1')).first()
+    if not has_super:
+        db.session.execute(text(
+            "UPDATE admins SET is_super_admin = 1, organization_id = :org, role = 'admin' "
+            'WHERE organization_id IS NULL'), {'org': org.id})
     db.session.commit()
 
 
@@ -216,7 +217,23 @@ def add_proofing_columns():
     db.session.commit()
 
 
+def add_security_and_jobs_columns():
+    _add_columns('admins', {
+        'session_token': 'VARCHAR(64) NULL',
+        'totp_secret': 'VARCHAR(64) NULL',
+        'totp_enabled': 'BOOLEAN NOT NULL DEFAULT 0',
+        'totp_enabled_at': 'DATETIME NULL',
+        'totp_last_counter': 'BIGINT NULL',
+        'recovery_codes': 'JSON NULL',
+        'notification_prefs': 'JSON NULL',
+        'password_changed_at': 'DATETIME NULL',
+    })
+    _add_columns('organizations', {'quota_alert_level': 'INTEGER NOT NULL DEFAULT 0'})
+
+
 # Append only. Ids are stored in schema_migrations, so never rename one.
+# Steps must not query models through the ORM for tables that a *later* step
+# alters: the model already has the new columns, the database doesn't yet.
 MIGRATIONS = [
     ('0001_photographer_instagram_to_credits', migrate_photographer_instagram),
     ('0002_organization_columns', add_organization_columns),
@@ -225,6 +242,7 @@ MIGRATIONS = [
     ('0005_gallery_slug_per_organization', scope_gallery_slugs_to_organization),
     ('0006_organization_foreign_keys', enforce_organization_foreign_keys),
     ('0007_gallery_proofing', add_proofing_columns),
+    ('0008_two_factor_notifications_jobs', add_security_and_jobs_columns),
 ]
 
 

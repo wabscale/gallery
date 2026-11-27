@@ -30,6 +30,17 @@ WATERMARK_FONTS = {
 }
 
 
+def _atomic_save(img, output_path, **save_kwargs):
+    """Write to a temp file and rename, so readers never see a partial image.
+
+    Thumbnails can be produced by the background worker and by an image
+    request at the same moment; os.replace makes the last writer win cleanly.
+    """
+    temp_path = f'{output_path}.{os.getpid()}.tmp'
+    img.save(temp_path, **save_kwargs)
+    os.replace(temp_path, output_path)
+
+
 def generate_thumbnail(image_path, output_dir, size='medium', quality=85):
     filename = os.path.basename(image_path)
     name, ext = os.path.splitext(filename)
@@ -44,7 +55,7 @@ def generate_thumbnail(image_path, output_dir, size='medium', quality=85):
     with Image.open(image_path) as img:
         img = img.convert('RGB')
         img.thumbnail(THUMBNAIL_SIZES[size], Image.Resampling.LANCZOS)
-        img.save(output_path, 'JPEG', quality=quality, optimize=True)
+        _atomic_save(img, output_path, format='JPEG', quality=quality, optimize=True)
 
     return output_path
 
@@ -252,6 +263,6 @@ def apply_watermark(image_path, output_path, text='', opacity=30,
                 img = Image.alpha_composite(img, watermark_layer)
 
         img = img.convert('RGB')
-        img.save(output_path, 'JPEG', quality=quality, optimize=True)
+        _atomic_save(img, output_path, format='JPEG', quality=quality, optimize=True)
 
     return output_path

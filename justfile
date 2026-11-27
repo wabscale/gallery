@@ -19,6 +19,9 @@ logs:
 logs-backend:
     docker compose logs -f backend
 
+logs-worker:
+    docker compose logs -f worker
+
 logs-frontend:
     docker compose logs -f frontend
 

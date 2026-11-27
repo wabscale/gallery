@@ -12,27 +12,21 @@ from app.utils.decorators import admin_required, audit_log
 from app.utils.helpers import generate_unique_filename, allowed_file
 from app.services.image_processor import generate_thumbnail, generate_all_thumbnails, apply_watermark, THUMBNAIL_SIZES
 from app.services.gallery_access import has_session_access
+from app.services.storage import check_storage_alert
+from app.services.tasks import enqueue
+from app.jobs.image_jobs import process_upload
+from app.jobs.zip_jobs import schedule_zip_prebuild
+from app.services.image_variants import (
+    watermark_kwargs, ensure_thumbnail, ensure_watermarked_thumbnail, ensure_watermarked_full,
+)
 from app.services.tenancy import admin_org, org_gallery_or_404, can_manage_gallery
 
 bp = Blueprint('images', __name__)
 
 
-def _watermark_kwargs(gallery, position_override=None, is_thumbnail=False):
-    return dict(
-        text=gallery.watermark_text or gallery.name,
-        opacity=gallery.watermark_opacity,
-        position=position_override or gallery.watermark_position,
-        color=gallery.watermark_color,
-        font_name=gallery.watermark_font,
-        font_size=gallery.watermark_font_size,
-        watermark_type=gallery.watermark_type,
-        watermark_image_path=gallery.watermark_image_path,
-        repeat=gallery.watermark_repeat,
-        spacing=gallery.watermark_spacing,
-        grid_angle=gallery.watermark_grid_angle,
-        quality=gallery.watermark_quality,
-        is_thumbnail=is_thumbnail,
-    )
+def _after_photos_changed(gallery):
+    schedule_zip_prebuild(gallery)
+    check_storage_alert(gallery.organization)
 
 
 def _org_image_or_404(image_id):
@@ -117,7 +111,6 @@ def upload_image(gallery_id):
     original_filename = secure_filename(file.filename)
     gallery_dir = os.path.join(current_app.config['GALLERY_DATA_PATH'], str(gallery.id))
     originals_dir = os.path.join(gallery_dir, 'originals')
-    thumbnails_dir = os.path.join(gallery_dir, 'thumbnails')
     os.makedirs(originals_dir, exist_ok=True)
 
     # Re-uploading a file with the same name replaces it in place.
@@ -136,7 +129,10 @@ def upload_image(gallery_id):
     image.uploaded_at = datetime.utcnow()
     db.session.commit()
 
-    generate_all_thumbnails(image.file_path, thumbnails_dir, gallery.thumbnail_quality)
+    # Thumbnails and watermarked copies are rendered by the worker; until
+    # they exist the image endpoints render them on demand.
+    enqueue('images', process_upload, image.id, kind='image', title=f'Process {original_filename}',
+            org_id=gallery.organization_id, gallery_id=gallery.id)
     if replaced:
         return _image_response(image, 'Image replaced successfully', 200)
     return _image_response(image, 'Image uploaded successfully', 201)
@@ -164,29 +160,12 @@ def _send_thumbnail(image, size):
     if size not in THUMBNAIL_SIZES:
         size = 'medium'
     gallery = image.gallery
-    gallery_id = gallery.id
-    thumbnails_dir = os.path.join(current_app.config['GALLERY_DATA_PATH'], str(gallery_id), 'thumbnails')
-    thumbnail_path = generate_thumbnail(image.file_path, thumbnails_dir, size, gallery.thumbnail_quality)
-
-    if not os.path.exists(thumbnail_path):
-        return jsonify({'error': 'Thumbnail not found'}), 404
-
+    if not os.path.exists(image.file_path):
+        return jsonify({'error': 'Original file missing'}), 404
     skip_watermark = request.args.get('raw') == 'true' and can_manage_gallery(gallery)
     if gallery.watermark_enabled and not skip_watermark:
-        watermarked_thumbs_dir = os.path.join(
-            current_app.config['GALLERY_DATA_PATH'], str(gallery_id), 'watermarked_thumbnails')
-        os.makedirs(watermarked_thumbs_dir, exist_ok=True)
-        name, ext = os.path.splitext(image.filename)
-        watermarked_thumb_path = os.path.join(watermarked_thumbs_dir, f"{name}_{size}{ext}")
-
-        if not os.path.exists(watermarked_thumb_path):
-            apply_watermark(
-                thumbnail_path, watermarked_thumb_path,
-                **_watermark_kwargs(gallery, gallery.watermark_position_thumbnail, is_thumbnail=True)
-            )
-        thumbnail_path = watermarked_thumb_path
-
-    return send_file(thumbnail_path, mimetype='image/jpeg')
+        return send_file(ensure_watermarked_thumbnail(image, size), mimetype='image/jpeg')
+    return send_file(ensure_thumbnail(image, size), mimetype='image/jpeg')
 
 
 @bp.route('/images/full/<int:gallery_id>/<int:image_id>', methods=['GET'])
@@ -202,20 +181,9 @@ def serve_full_image(gallery_id, image_id):
         return jsonify({'error': 'Full resolution not available'}), 403
 
     file_path = image.file_path
-
     skip_watermark = request.args.get('raw') == 'true' and is_manager
-    if gallery.watermark_enabled and not skip_watermark:
-        watermarked_dir = os.path.join(current_app.config['GALLERY_DATA_PATH'], str(gallery_id), 'watermarked')
-        os.makedirs(watermarked_dir, exist_ok=True)
-        watermarked_path = os.path.join(watermarked_dir, image.filename)
-
-        if not os.path.exists(watermarked_path):
-            apply_watermark(
-                file_path, watermarked_path,
-                **_watermark_kwargs(gallery)
-            )
-
-        file_path = watermarked_path
+    if gallery.watermark_enabled and not skip_watermark and os.path.exists(file_path):
+        file_path = ensure_watermarked_full(image)
 
     if not os.path.exists(file_path):
         return jsonify({'error': 'Image not found'}), 404
@@ -251,6 +219,7 @@ def delete_image(id):
 
     db.session.delete(image)
     db.session.commit()
+    _after_photos_changed(gallery)
 
     cache.clear()
 
@@ -276,6 +245,7 @@ def delete_all_images(gallery_id):
         db.session.delete(image)
 
     db.session.commit()
+    _after_photos_changed(gallery)
     cache.clear()
 
     return jsonify({'message': f'Deleted {len(images)} images'}), 200
@@ -319,7 +289,7 @@ def regenerate_watermark(gallery_id, image_id):
     watermarked_path = os.path.join(watermarked_dir, image.filename)
     if os.path.exists(watermarked_path):
         os.remove(watermarked_path)
-    apply_watermark(image.file_path, watermarked_path, **_watermark_kwargs(gallery))
+    apply_watermark(image.file_path, watermarked_path, **watermark_kwargs(gallery))
 
     watermarked_thumbs_dir = os.path.join(gallery_dir, 'watermarked_thumbnails')
     os.makedirs(watermarked_thumbs_dir, exist_ok=True)
@@ -333,7 +303,7 @@ def regenerate_watermark(gallery_id, image_id):
         if os.path.exists(thumb_path):
             apply_watermark(
                 thumb_path, wt_path,
-                **_watermark_kwargs(gallery, gallery.watermark_position_thumbnail, is_thumbnail=True)
+                **watermark_kwargs(gallery, gallery.watermark_position_thumbnail, is_thumbnail=True)
             )
 
     return jsonify({'message': 'ok'}), 200
@@ -446,6 +416,7 @@ def update_image_visibility(id):
 
     image.is_hidden = is_hidden
     db.session.commit()
+    schedule_zip_prebuild(image.gallery)
 
     cache.clear()
 

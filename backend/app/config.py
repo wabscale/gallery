@@ -52,6 +52,37 @@ class Config:
     # your deployment; 0 disables proxy header trust.
     PROXY_FIX_HOPS = int(os.environ.get('PROXY_FIX_HOPS', 1))
 
+    # Outgoing email. A super admin connects a Google account from the
+    # platform System page and mail is sent through the Gmail API. Create an
+    # OAuth client (type "Web application") in Google Cloud and register
+    # <PUBLIC_BASE_URL>/api/platform/email/google/callback as a redirect URI.
+    GOOGLE_CLIENT_ID = os.environ.get('GOOGLE_CLIENT_ID', '')
+    GOOGLE_CLIENT_SECRET = os.environ.get('GOOGLE_CLIENT_SECRET', '')
+
+    # Optional SMTP fallback, used only when no Google account is connected.
+    # SMTP_SECURITY: starttls | ssl | none.
+    SMTP_HOST = os.environ.get('SMTP_HOST', '')
+    SMTP_PORT = int(os.environ.get('SMTP_PORT', 587))
+    SMTP_USERNAME = os.environ.get('SMTP_USERNAME', '')
+    SMTP_PASSWORD = os.environ.get('SMTP_PASSWORD', '')
+    SMTP_SECURITY = os.environ.get('SMTP_SECURITY', 'starttls').lower()
+    SMTP_TIMEOUT = int(os.environ.get('SMTP_TIMEOUT', 20))
+    MAIL_FROM = os.environ.get('MAIL_FROM', '')
+    MAIL_FROM_NAME = os.environ.get('MAIL_FROM_NAME', 'Gallery')
+    # Base URL for links in emails when an organization has no domain of its own.
+    PUBLIC_BASE_URL = os.environ.get('PUBLIC_BASE_URL') or (
+        f"https://{os.environ['DOMAIN']}" if os.environ.get('DOMAIN') else 'http://localhost')
+
+    # Background jobs (python-rq). With TASKS_EAGER jobs run inline instead
+    # of on the worker, which tests use.
+    TASKS_EAGER = os.environ.get('TASKS_EAGER', '').lower() in ('1', 'true', 'yes')
+    ZIP_PREBUILD_DELAY_SECONDS = int(os.environ.get('ZIP_PREBUILD_DELAY_SECONDS', 120))
+
+    # Two-factor authentication
+    TOTP_ISSUER = os.environ.get('TOTP_ISSUER', '')
+    TWO_FACTOR_PENDING_SECONDS = 600
+    TWO_FACTOR_MAX_ATTEMPTS = 5
+
     COMPRESS_MIMETYPES = [
         'text/html',
         'text/css',
@@ -93,6 +124,10 @@ class TestConfig(Config):
     ZIP_OUTPUT_PATH = os.path.join(_DATA_ROOT, 'zips')
     ORG_DATA_PATH = os.path.join(_DATA_ROOT, 'orgs')
     TRAEFIK_DYNAMIC_DIR = ''
+    TASKS_EAGER = True
+    SMTP_HOST = ''
+    MAIL_FROM = 'gallery@example.com'
+    PUBLIC_BASE_URL = 'https://gallery.example.com'
 
 
 config = {

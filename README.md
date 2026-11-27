@@ -87,11 +87,54 @@ Using the `justfile`:
 - `just logs-backend` - Follow backend logs
 - `just logs-frontend` - Follow frontend logs
 - `just test` - Run backend tests
-- `just create-admin <username> <email> <password>` - Create admin account
+- `just create-admin <username> <email> <password>` - Create a super admin account
 - `just backup` - Backup database and files
 - `just restore <sql> <tarball>` - Restore database and files from a backup
 - `just clean` - Remove all containers and volumes
 - `just rebuild` - Rebuild containers from scratch
+
+## Organizations
+
+One deployment hosts any number of organizations (studios, photographers, clients). Each has its own
+public site, logo, favicon, theme, landing banner, admin team and analytics.
+
+- **Super admins** create, edit, suspend and delete organizations, manage every user and see
+  cross-organization analytics under *Platform* in the admin panel. They can switch into any
+  organization from the sidebar to manage its galleries and site.
+- **Organization admins** manage their organization's galleries, site & branding, inquiries and team.
+- **Editors** manage galleries only.
+
+### How a site is found
+
+1. A custom domain attached to the organization (e.g. `janedoe.photo`), or
+2. the path prefix `/o/<slug>` on any domain (e.g. `https://gallery.example.com/o/jane-doe`), otherwise
+3. the default organization.
+
+Custom domains are published to Traefik automatically: the backend writes
+`organizations.yml` into the shared `traefik-dynamic` volume and Traefik requests a Let's Encrypt
+certificate once the domain's DNS points at the server. The `DOMAIN` from `.env` keeps its routes from
+the compose labels. In development every host is routed, so `acme.localhost` works without DNS.
+
+### Upgrading an existing installation
+
+Migrations run on startup. The first boot after upgrading turns the existing site settings (heading,
+tab title, card aspect ratio, favicon) into a default organization on `DOMAIN`, moves every gallery
+into it, and makes every existing admin a super admin.
+
+### Public site themes
+
+Organizations pick one of five looks, and any gallery can override it: **Neon** (uniform grid),
+**Editorial** (masonry), **Minimal** (tight square grid), **Cinema** (justified rows) and
+**Atelier** (matted prints). The landing page has a configurable banner (slideshow, Ken Burns, split,
+mosaic) built from gallery cover photos, plus optional featured, about, services, testimonials and
+contact sections. Contact form submissions land in the admin *Inquiries* inbox.
+
+### Client proofing
+
+A gallery can be shared privately with a client through a share link (no password needed) and put in
+proofing mode, ideally with a watermark. The client hearts the photos they want, adds notes and submits
+the selection; the photographer reviews each client's picks in the gallery's *Proofing* tab and can copy
+the filenames for their editing software. A selection limit can be set per gallery.
 
 ## Project Structure
 
@@ -168,34 +211,51 @@ just restore backups/backup-YYYYMMDD-HHMMSS.sql backups/backup-YYYYMMDD-HHMMSS.t
 
 ## API Documentation
 
+Public endpoints resolve the organization from the Host header or an `X-Org-Slug` header.
+
 ### Public Endpoints
 
+- `GET /api/site` - Organization site configuration and banner slides
+- `POST /api/track` - Record a landing page view
+- `POST /api/inquiries` - Contact form submission
 - `GET /api/galleries` - List public galleries
-- `GET /api/galleries/:slug` - Get gallery details
+- `GET /api/galleries/:slug?key=` - Gallery details (`key` redeems a client share link)
+- `GET /api/galleries/:slug/preview` - Image ids for card hover previews
 - `POST /api/galleries/:slug/authenticate` - Authenticate to private gallery
-- `GET /images/thumbnails/:gallery_id/:image_id?size=medium` - Get thumbnail
-- `GET /images/full/:gallery_id/:image_id` - Get full image
+- `POST /api/galleries/:slug/submit-email` - Submit visitor email
+- `GET|PUT /api/galleries/:slug/proofing`, `POST .../proofing/start`, `PUT|DELETE .../proofing/favorites/:image_id`, `POST .../proofing/submit` - Client favorites
+- `GET /images/thumbnails/:gallery_id/:image_id?size=small|medium|large|xlarge` - Thumbnail
+- `GET /images/cover/:gallery_id?size=` - Gallery cover (shown on lock screens and banners)
+- `GET /images/full/:gallery_id/:image_id` - Full image
 - `POST /api/galleries/:slug/download` - Request ZIP download
 - `GET /api/downloads/:task_id/status` - Check ZIP status
 - `GET /api/downloads/:task_id/file` - Download ZIP file
 
 ### Admin Endpoints
 
-All admin endpoints require authentication.
+All admin endpoints require authentication and act on the admin's organization. Super admins
+choose the organization with an `X-Org-Context: <id>` header.
 
-- `POST /api/auth/login` - Admin login
-- `POST /api/auth/logout` - Admin logout
-- `GET /api/auth/me` - Get current admin
-- `GET /api/admin/galleries` - List all galleries
-- `POST /api/admin/galleries` - Create gallery
-- `GET /api/admin/galleries/:id` - Get gallery
-- `PUT /api/admin/galleries/:id` - Update gallery
-- `DELETE /api/admin/galleries/:id` - Delete gallery
-- `POST /api/admin/galleries/:id/images` - Upload image
-- `DELETE /api/admin/images/:id` - Delete image
-- `PUT /api/admin/images/:id/order` - Update image order
-- `GET /api/auth/admin/metrics` - Dashboard metrics
-- `GET /api/auth/admin/audit-logs` - Audit logs
+- `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`, `GET /api/auth/context`
+- `GET|POST /api/admin/galleries`, `GET|PUT|DELETE /api/admin/galleries/:id`
+- `POST|DELETE /api/admin/galleries/:id/share-link` - Client share link
+- `GET /api/admin/galleries/:id/proofing`, `POST .../proofing/:selection_id/reopen`, `DELETE .../proofing/:selection_id`
+- `POST /api/admin/galleries/:id/images`, `DELETE /api/admin/images/:id`, `PUT /api/admin/images/:id/order`
+- `GET|PUT /api/admin/org`, `POST|DELETE /api/admin/org/assets/:kind` - Site, branding, logo/favicon/portrait
+- `GET|POST /api/admin/members`, `PUT|DELETE /api/admin/members/:id` - Team
+- `GET /api/admin/inquiries`, `PUT|DELETE /api/admin/inquiries/:id`
+- `GET /api/admin/analytics?days=&tz=` - Organization analytics
+- `GET /api/admin/audit-logs`
+
+### Platform Endpoints (super admin)
+
+- `GET /api/platform/analytics?days=&tz=` - Cross-organization analytics
+- `GET|POST /api/platform/organizations`, `GET|PUT|DELETE /api/platform/organizations/:id`
+- `GET /api/platform/organizations/:id/analytics`
+- `POST /api/platform/organizations/:id/domains`, `PUT|DELETE .../domains/:domain_id`
+- `POST|DELETE /api/platform/organizations/:id/assets/:kind`
+- `GET|POST /api/platform/users`, `PUT|DELETE /api/platform/users/:id`
+- `GET /api/platform/audit-logs?organization_id=`
 
 ## License
 

@@ -224,7 +224,7 @@ just create-admin myusername admin@example.com mypassword
 Using the `justfile`:
 
 - `just dev` - Start development environment
-- `just deploy` - Start production environment
+- `just deploy` - Start production behind the shared edge proxy (`just deploy-standalone` with its own Traefik)
 - `just stop` - Stop all containers
 - `just logs` - Follow all logs
 - `just logs-backend` - Follow backend logs
@@ -447,6 +447,13 @@ just deploy
 ```
 
 Traefik will automatically obtain SSL certificates from Let's Encrypt.
+
+On the shared server, the gallery sits behind a shared **edge** Traefik (kept in the gloss-vetting
+repo under `deploy/edge`) that serves several apps. `just deploy` uses `compose.edge.yml`, which
+skips this project's own Traefik and attaches the backend and frontend to the external `edge`
+network. Routes, middlewares and the `letsencrypt` resolver are unchanged, and the edge proxy reuses
+this project's `traefik-acme` (certificates) and `traefik-dynamic` (organization domains) volumes.
+On a server of its own, `just deploy-standalone` runs the gallery with its own Traefik as before.
 
 ## Backup and Restore
 

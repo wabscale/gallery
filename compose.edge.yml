@@ -1,0 +1,23 @@
+# Production behind the shared edge proxy (gloss-vetting/deploy/edge), which owns ports
+# 80/443 for every app on the server. Use with compose.yml:
+#   docker compose -f compose.yml -f compose.edge.yml up -d --build
+# Routes, middlewares and the "letsencrypt" resolver name stay exactly as in compose.yml; the
+# edge proxy reuses this project's traefik-acme and traefik-dynamic volumes.
+services:
+  traefik:
+    profiles: [standalone]  # replaced by the edge proxy
+
+  backend:
+    networks: [gallery-network, edge]
+    labels:
+      - "traefik.docker.network=edge"
+
+  frontend:
+    networks: [gallery-network, edge]
+    labels:
+      - "traefik.docker.network=edge"
+
+networks:
+  edge:
+    name: edge
+    external: true

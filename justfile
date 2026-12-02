@@ -4,7 +4,12 @@ default:
 dev:
     docker compose up -d
 
+# Production, behind the shared edge proxy (see compose.edge.yml)
 deploy:
+    docker compose -f compose.yml -f compose.edge.yml up -d --force-recreate --build
+
+# Production with this project's own Traefik (a server with no shared edge proxy)
+deploy-standalone:
     docker compose -f compose.yml up -d --force-recreate --build
 
 stop:

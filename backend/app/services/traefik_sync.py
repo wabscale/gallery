@@ -47,8 +47,10 @@ def build_config(domains, cert_resolver):
             if middleware:
                 router['middlewares'] = [f'{middleware}@docker']
             routers[f'{key}-{suffix}'] = router
-    # Traefik rejects an empty routers map, so emit an empty http section.
-    return {'http': {'routers': routers}} if routers else {'http': {}}
+    # Traefik rejects both an empty routers map and an empty http section ("http cannot be a
+    # standalone element"), and that error blocks every other file in its config directory
+    # (e.g. other apps' middlewares on a shared proxy). With no domains, write an empty file.
+    return {'http': {'routers': routers}} if routers else {}
 
 
 def sync_traefik_domains():

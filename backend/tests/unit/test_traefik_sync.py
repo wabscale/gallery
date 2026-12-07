@@ -14,7 +14,8 @@ def test_build_config_routes_every_domain_to_both_services():
 
 
 def test_empty_config_is_valid():
-    assert build_config(set(), 'letsencrypt') == {'http': {}}
+    # An empty http section is rejected by Traefik; an empty document is accepted.
+    assert build_config(set(), 'letsencrypt') == {}
 
 
 def test_sync_skips_primary_domain(app, tmp_path):

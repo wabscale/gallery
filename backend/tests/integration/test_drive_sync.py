@@ -209,3 +209,23 @@ def test_new_galleries_start_with_the_organization_defaults(app, client, owner, 
         assert not gallery.is_public and not gallery.allow_download and gallery.proofing_enabled
         assert (gallery.watermark_enabled, gallery.watermark_text, gallery.category) == (True, 'JC Photo', 'Weddings')
         assert gallery.password_hash and gallery.share_token
+
+
+def test_worker_restart_resumes_an_interrupted_sync(app, client, owner, fake_drive):
+    from app.jobs.recovery import recover_interrupted_jobs
+    _connect(client)
+    fake_drive.children['sub-a'].append(_photo('a3', 'A3.jpg'))
+    with app.app_context():
+        # Simulate a worker killed mid-sync: the run is left 'running' and blocks new syncs.
+        stuck = JobRun(kind='import', title='Sync', organization_id=Organization.query.one().id, status='running',
+                       meta={'drive_sync': True, 'initial': True})
+        db.session.add(stuck)
+        db.session.commit()
+        source = DriveSyncSource.query.one()
+        source.current_run_id = stuck.id
+        db.session.commit()
+        assert recover_interrupted_jobs() == 1
+        assert db.session.get(JobRun, stuck.id).status == 'cancelled'
+        resumed = _last_sync()
+        assert resumed.id != stuck.id and resumed.status == 'succeeded' and resumed.meta['initial']
+        assert resumed.meta['done'] == 1 and _galleries()['Smith Wedding'].image_count == 3

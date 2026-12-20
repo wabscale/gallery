@@ -19,6 +19,9 @@ from app.services.tasks import enqueue
 from app.utils.helpers import slugify, to_utc_iso
 
 SYNC_TIMEOUT_SECONDS = 6 * 3600
+# A sync that hits a passing Drive or network error tries again; it resumes
+# where it stopped because imported photos are skipped.
+RETRY_DELAYS = (60, 300, 900)
 
 
 def active_run(source):
@@ -60,7 +63,7 @@ def start_sync(source, actor_id, initial=False):
                   title=f'Sync "{source.folder_name}" from Google Drive', org_id=source.organization_id,
                   meta={'drive_sync': True, 'initial': initial, 'stage': 'queued', 'root': source.folder_name,
                         'folders': []},
-                  timeout=SYNC_TIMEOUT_SECONDS)
+                  timeout=SYNC_TIMEOUT_SECONDS, retries=RETRY_DELAYS)
     source = db.session.get(DriveSyncSource, source.id)
     if source is not None:
         source.current_run_id = run.id

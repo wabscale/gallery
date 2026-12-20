@@ -2,6 +2,7 @@
 import os
 from datetime import datetime
 from PIL import Image as PILImage
+from app.services.image_processor import upright
 
 from app.services.site_icons import SOURCE_NAME, clear_icons, save_favicon_source
 from app.services.tenancy import org_asset_dir, org_asset_path
@@ -29,7 +30,7 @@ def _save_logo(file, ext, directory):
     if ext == 'svg':
         file.save(os.path.join(directory, 'logo.svg'))
         return 'logo.svg'
-    img = PILImage.open(file.stream)
+    img = upright(PILImage.open(file.stream))
     img.thumbnail(LOGO_MAX, PILImage.Resampling.LANCZOS)
     # PNG keeps transparency, which most logos rely on.
     img.convert('RGBA').save(os.path.join(directory, 'logo.png'), 'PNG', optimize=True)
@@ -49,7 +50,7 @@ def _save_favicon(file, ext, directory):
 
 
 def _save_portrait(file, ext, directory):
-    img = PILImage.open(file.stream).convert('RGB')
+    img = upright(PILImage.open(file.stream)).convert('RGB')
     img.thumbnail(PORTRAIT_MAX, PILImage.Resampling.LANCZOS)
     img.save(os.path.join(directory, 'portrait.jpg'), 'JPEG', quality=88, optimize=True)
     return 'portrait.jpg'

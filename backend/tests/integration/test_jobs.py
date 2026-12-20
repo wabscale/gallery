@@ -127,3 +127,57 @@ def test_hide_and_show_all_photos_at_once(app, client):
         assert Image.query.filter_by(gallery_id=gallery_id, is_hidden=False).count() == 0
     assert client.put(url, json={'is_hidden': True}).json['changed'] == 0
     assert client.put(url, json={'is_hidden': False}).json['changed'] == 3
+
+
+def _sideways_jpeg():
+    """80x60 stored pixels tagged 'rotate 90 clockwise': displays as 60x80."""
+    buffer = io.BytesIO()
+    img = PILImage.new('RGB', (80, 60), 'teal')
+    exif = img.getexif()
+    exif[0x0112] = 6
+    img.save(buffer, 'JPEG', exif=exif)
+    buffer.seek(0)
+    return buffer
+
+
+def test_exif_rotation_is_applied_to_size_and_thumbnails(app, client):
+    gallery_id = _setup(app, watermark_enabled=True)
+    login(client, 'owner')
+    response = client.post(f'/api/admin/galleries/{gallery_id}/images',
+                           data={'file': (_sideways_jpeg(), 'phone.jpg')}, content_type='multipart/form-data')
+    assert response.status_code == 201
+    with app.app_context():
+        from app.models import Image
+        image = Image.query.one()
+        assert (image.width, image.height) == (60, 80)
+        base = os.path.join(app.config['GALLERY_DATA_PATH'], str(gallery_id))
+        name = os.path.splitext(image.filename)[0]
+        for sub in ('thumbnails', 'watermarked_thumbnails'):
+            with PILImage.open(os.path.join(base, sub, f'{name}_medium.jpg')) as thumb:
+                assert thumb.width < thumb.height
+        with PILImage.open(os.path.join(base, 'watermarked', image.filename)) as full:
+            assert full.size == (60, 80)
+
+
+def test_orientation_fix_corrects_existing_photos_once(app, client):
+    from app.jobs.image_jobs import schedule_orientation_fix
+    from app.models import Image
+    gallery_id = _setup(app)
+    login(client, 'owner')
+    client.post(f'/api/admin/galleries/{gallery_id}/images',
+                data={'file': (_sideways_jpeg(), 'phone.jpg')}, content_type='multipart/form-data')
+    with app.app_context():
+        image = Image.query.one()
+        image.width, image.height = 80, 60  # as recorded before the fix
+        db.session.commit()
+        thumb = os.path.join(app.config['GALLERY_DATA_PATH'], str(gallery_id), 'thumbnails',
+                             f'{os.path.splitext(image.filename)[0]}_small.jpg')
+        assert os.path.exists(thumb)
+        schedule_orientation_fix()
+        image = Image.query.one()
+        assert (image.width, image.height) == (60, 80)
+        assert not os.path.exists(thumb)  # re-renders upright on next view
+        assert JobRun.query.filter_by(title='Fix photo rotation').one().detail == \
+            'Checked 1 photos, corrected 1 rotated ones'
+        schedule_orientation_fix()
+        assert JobRun.query.filter_by(title='Fix photo rotation').count() == 1

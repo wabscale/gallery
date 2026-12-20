@@ -10,6 +10,7 @@ from rq import SimpleWorker
 
 from app import create_app
 from app.jobs.drive_sync_jobs import schedule_drive_sync_tick
+from app.jobs.image_jobs import schedule_orientation_fix
 from app.jobs.recovery import recover_interrupted_jobs
 from app.jobs.maintenance_jobs import schedule_maintenance
 from app.models import JobRun
@@ -26,6 +27,7 @@ def main():
         if not JobRun.query.filter_by(rq_job_id='maintenance-prune', status='scheduled').first():
             schedule_maintenance()
         schedule_drive_sync_tick(on_startup=True)
+        schedule_orientation_fix()
         queues = [get_queue(name) for name in QUEUES]
         worker = SimpleWorker(queues, connection=redis_connection())
     worker.work(with_scheduler=True)

@@ -5,7 +5,7 @@ import os
 
 from flask import current_app
 
-from app.services.image_processor import generate_thumbnail, apply_watermark, EAGER_SIZES
+from app.services.image_processor import generate_thumbnail, apply_watermark, EAGER_SIZES, THUMBNAIL_SIZES
 
 
 def watermark_kwargs(gallery, position_override=None, is_thumbnail=False):
@@ -24,6 +24,16 @@ def watermark_kwargs(gallery, position_override=None, is_thumbnail=False):
         quality=gallery.watermark_quality,
         is_thumbnail=is_thumbnail,
     )
+
+
+def derived_paths(gallery_dir, image):
+    """Every cached thumbnail and watermarked copy an image may have."""
+    name, ext = os.path.splitext(image.filename)
+    paths = [os.path.join(gallery_dir, 'watermarked', image.filename)]
+    for size in THUMBNAIL_SIZES:
+        paths.append(os.path.join(gallery_dir, 'thumbnails', f'{name}_{size}{ext}'))
+        paths.append(os.path.join(gallery_dir, 'watermarked_thumbnails', f'{name}_{size}{ext}'))
+    return paths
 
 
 def _gallery_dir(gallery, sub):

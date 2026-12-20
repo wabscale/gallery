@@ -5,6 +5,7 @@ from datetime import datetime
 
 from flask import current_app
 from PIL import Image as PILImage, UnidentifiedImageError
+from app.services.image_processor import display_size
 from sqlalchemy import func
 from werkzeug.utils import secure_filename
 
@@ -32,7 +33,7 @@ def _measure(path):
         with PILImage.open(path) as img:
             img.verify()
         with PILImage.open(path) as img:
-            return img.size
+            return display_size(img)
     except (UnidentifiedImageError, OSError) as error:
         raise ImageRejected('Not a readable image') from error
 

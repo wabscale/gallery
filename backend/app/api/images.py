@@ -10,14 +10,14 @@ from sqlalchemy import func
 from app.models import db, Gallery, Image, GalleryAccessLog
 from app.utils.decorators import admin_required, audit_log
 from app.utils.helpers import generate_unique_filename, allowed_file
-from app.services.image_processor import generate_thumbnail, generate_all_thumbnails, apply_watermark, THUMBNAIL_SIZES
+from app.services.image_processor import generate_thumbnail, generate_all_thumbnails, apply_watermark, THUMBNAIL_SIZES, display_size
 from app.services.gallery_access import has_session_access
 from app.services.storage import check_storage_alert
 from app.services.tasks import enqueue
 from app.jobs.image_jobs import process_upload
 from app.jobs.zip_jobs import schedule_zip_prebuild
 from app.services.image_variants import (
-    watermark_kwargs, ensure_thumbnail, ensure_watermarked_thumbnail, ensure_watermarked_full,
+    watermark_kwargs, ensure_thumbnail, ensure_watermarked_thumbnail, ensure_watermarked_full, derived_paths,
 )
 from app.services.tenancy import admin_org, org_gallery_or_404, can_manage_gallery
 
@@ -51,12 +51,7 @@ def _quota_error(gallery, incoming_bytes):
 
 def _remove_derived_files(gallery_dir, image):
     """Delete the original plus every cached thumbnail/watermark of an image."""
-    name, ext = os.path.splitext(image.filename)
-    paths = [image.file_path, os.path.join(gallery_dir, 'watermarked', image.filename)]
-    for size in THUMBNAIL_SIZES:
-        paths.append(os.path.join(gallery_dir, 'thumbnails', f"{name}_{size}{ext}"))
-        paths.append(os.path.join(gallery_dir, 'watermarked_thumbnails', f"{name}_{size}{ext}"))
-    for path in paths:
+    for path in [image.file_path, *derived_paths(gallery_dir, image)]:
         if os.path.exists(path):
             os.remove(path)
 
@@ -64,7 +59,7 @@ def _remove_derived_files(gallery_dir, image):
 def _save_and_measure(file, file_path):
     file.save(file_path)
     with PILImage.open(file_path) as img:
-        width, height = img.size
+        width, height = display_size(img)
     return {
         'file_path': file_path,
         'file_size': os.path.getsize(file_path),

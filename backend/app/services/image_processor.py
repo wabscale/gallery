@@ -1,7 +1,7 @@
 import io
 import math
 import os
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 THUMBNAIL_SIZES = {
     'small': (200, 200),
@@ -41,6 +41,28 @@ def _atomic_save(img, output_path, **save_kwargs):
     os.replace(temp_path, output_path)
 
 
+ORIENTATION_TAG = 0x0112
+# EXIF orientations that turn the picture a quarter turn, swapping width and height.
+QUARTER_TURNS = (5, 6, 7, 8)
+
+
+def orientation(img):
+    """The EXIF Orientation value (1 = upright, 2-8 = needs flipping/rotating)."""
+    return img.getexif().get(ORIENTATION_TAG, 1)
+
+
+def display_size(img):
+    """Width and height as the photo is meant to be viewed, honoring EXIF rotation."""
+    width, height = img.size
+    return (height, width) if orientation(img) in QUARTER_TURNS else (width, height)
+
+
+def upright(img):
+    """Camera and phone photos often store pixels sideways plus an EXIF tag
+    saying how to turn them; apply that so derived files face the right way."""
+    return ImageOps.exif_transpose(img)
+
+
 def generate_thumbnail(image_path, output_dir, size='medium', quality=85):
     filename = os.path.basename(image_path)
     name, ext = os.path.splitext(filename)
@@ -53,7 +75,7 @@ def generate_thumbnail(image_path, output_dir, size='medium', quality=85):
     os.makedirs(output_dir, exist_ok=True)
 
     with Image.open(image_path) as img:
-        img = img.convert('RGB')
+        img = upright(img).convert('RGB')
         img.thumbnail(THUMBNAIL_SIZES[size], Image.Resampling.LANCZOS)
         _atomic_save(img, output_path, format='JPEG', quality=quality, optimize=True)
 
@@ -217,7 +239,7 @@ def apply_watermark(image_path, output_path, text='', opacity=30,
                     repeat='none', spacing=100, grid_angle=0,
                     quality=95, is_thumbnail=False):
     with Image.open(image_path) as img:
-        img = img.convert('RGBA')
+        img = upright(img).convert('RGBA')
         img_w, img_h = img.size
 
         if not is_thumbnail:

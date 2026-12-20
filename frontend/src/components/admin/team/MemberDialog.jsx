@@ -16,21 +16,15 @@ const ROLE_OPTIONS = [
   { value: 'editor', label: 'Editor', visual: <Edit /> },
 ];
 
-const EMPTY = { username: '', email: '', password: '', role: 'editor', is_active: true };
-const MIN_PASSWORD = 8;
+const EMPTY = { username: '', email: '', role: 'editor', is_active: true };
 
-const validate = (form, isNew) => {
-  if (!form.username.trim() || !form.email.trim()) return 'Username and email are required';
-  if (isNew && !form.password) return 'Password is required for new users';
-  if (form.password && form.password.length < MIN_PASSWORD) return `Password must be at least ${MIN_PASSWORD} characters`;
-  return '';
-};
+const validate = (form) => (!form.username.trim() || !form.email.trim() ? 'Username and email are required' : '');
 
 // Accounts that also belong to other organizations can only have their role
 // changed here; their sign-in details are managed by a platform admin.
 const isShared = (member, me) => !!member && (member.memberships?.length || 0) > 1 && !me?.is_super_admin;
 
-// Create or edit a team member. onSave receives only the fields to send.
+// Edit a team member (new people join through setup links). onSave receives only the fields to send.
 const MemberDialog = ({ open, member, isSelf, onClose, onSave }) => {
   const { user: me } = useAuth();
   const shared = isShared(member, me);
@@ -40,19 +34,18 @@ const MemberDialog = ({ open, member, isSelf, onClose, onSave }) => {
 
   useEffect(() => {
     if (!open) return;
-    setForm(member ? { username: member.username, email: member.email, password: '', role: member.role, is_active: member.is_active } : EMPTY);
+    setForm(member ? { username: member.username, email: member.email, role: member.role, is_active: member.is_active } : EMPTY);
     setError('');
   }, [open, member]);
 
   const set = (field) => (value) => setForm((prev) => ({ ...prev, [field]: value }));
 
   const submit = async () => {
-    const problem = validate(form, !member);
+    const problem = validate(form);
     if (problem) return setError(problem);
     setSaving(true);
     try {
-      const { password, ...rest } = form;
-      await onSave(shared ? { role: form.role } : password ? form : rest);
+      await onSave(shared ? { role: form.role } : form);
     } catch (err) {
       setError(err.response?.data?.error || 'Failed to save');
     } finally {
@@ -62,7 +55,7 @@ const MemberDialog = ({ open, member, isSelf, onClose, onSave }) => {
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
-      <DialogTitle>{member ? 'Edit team member' : 'Add team member'}</DialogTitle>
+      <DialogTitle>Edit team member</DialogTitle>
       <DialogContent>
         {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
         {shared && (
@@ -75,8 +68,6 @@ const MemberDialog = ({ open, member, isSelf, onClose, onSave }) => {
           <TextField label="Username" value={form.username} onChange={(e) => set('username')(e.target.value)} autoFocus disabled={shared} />
           <TextField label="Email" type="email" value={form.email} onChange={(e) => set('email')(e.target.value)} disabled={shared} />
         </Box>
-        <TextField fullWidth sx={{ mt: 2 }} disabled={shared} type="password" label={member ? 'New password (leave blank to keep)' : 'Password'}
-          value={form.password} onChange={(e) => set('password')(e.target.value)} helperText={`At least ${MIN_PASSWORD} characters`} />
         {!member?.is_super_admin && (
           <Box sx={{ mt: 2.5 }}>
             <OptionTiles ariaLabel="Role" options={ROLE_OPTIONS} value={form.role} onChange={set('role')} />
@@ -89,7 +80,7 @@ const MemberDialog = ({ open, member, isSelf, onClose, onSave }) => {
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose}>Cancel</Button>
-        <Button variant="contained" onClick={submit} disabled={saving}>{member ? 'Save' : 'Add member'}</Button>
+        <Button variant="contained" onClick={submit} disabled={saving}>Save</Button>
       </DialogActions>
     </Dialog>
   );

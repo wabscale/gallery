@@ -1,11 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Container, Box, Button, TextField, InputAdornment, MenuItem, Alert, Snackbar } from '@mui/material';
-import { PersonAdd, Search, SearchOff } from '@mui/icons-material';
+import { PersonAddAlt1, Search, SearchOff } from '@mui/icons-material';
 import { platformAPI } from '../../../services/api';
 import { PageHeader, EmptyState } from '../common/DataList';
 import UserTable from './UserTable';
 import UserDialog from './UserDialog';
 import DeleteUserDialog from './DeleteUserDialog';
+import InviteDialog from '../links/InviteDialog';
+import OpenLinksPanel from '../links/OpenLinksPanel';
+import { useOpenLinks } from '../links/useOpenLinks';
+
+const createInvite = (body) => platformAPI.invite(body).then((r) => r.data);
 
 const ROLE_FILTERS = [
   { value: 'all', label: 'All roles' },
@@ -48,6 +53,8 @@ const PlatformUsers = () => {
   const [filters, setFilters] = useState({ search: '', org: 'all', role: 'all' });
   const [editing, setEditing] = useState(undefined);
   const [deleting, setDeleting] = useState(null);
+  const [inviting, setInviting] = useState(false);
+  const links = useOpenLinks(platformAPI.links, platformAPI.revokeLink);
 
   const load = () => platformAPI.listUsers().then((r) => setUsers(r.data)).catch(() => setError('Failed to load users'));
   useEffect(() => {
@@ -61,13 +68,16 @@ const PlatformUsers = () => {
   return (
     <Container maxWidth="xl" sx={{ py: { xs: 2.5, sm: 4 } }}>
       <PageHeader title="All users" subtitle={users ? `${users.length} accounts · ${supers} super admins` : ' '}
-        action={<Button variant="contained" startIcon={<PersonAdd />} onClick={() => setEditing(null)} sx={{ flexShrink: 0 }}>New user</Button>} />
+        action={<Button variant="contained" startIcon={<PersonAddAlt1 />} onClick={() => setInviting(true)} sx={{ flexShrink: 0 }}>Invite</Button>} />
       {error && <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError('')}>{error}</Alert>}
+      {links.error && <Alert severity="error" sx={{ mb: 2 }} onClose={() => links.setError('')}>{links.error}</Alert>}
+      <OpenLinksPanel links={links.links} onRevoke={links.revoke} />
       <Filters filters={filters} set={(patch) => setFilters((f) => ({ ...f, ...patch }))} orgs={orgs} />
       <UserTable users={visible} loading={!users} showOrg onEdit={setEditing} onDelete={setDeleting}
-        onChanged={(u) => { setToast(`Two-factor reset for ${u.username}`); load(); }}
+        onChanged={(u) => { setToast(`Two-factor reset for ${u.username}`); load(); }} onLinkCreated={links.reload}
         empty={<EmptyState icon={<SearchOff />} title="No matching users" subtitle="Try a different search or filter." />} />
-      <UserDialog open={editing !== undefined} user={editing} orgs={orgs} onClose={() => setEditing(undefined)}
+      <InviteDialog open={inviting} orgs={orgs} onCreate={createInvite} onClose={() => { setInviting(false); links.reload(); }} />
+      <UserDialog open={!!editing} user={editing} orgs={orgs} onClose={() => setEditing(undefined)}
         onSaved={(u) => { setEditing(undefined); setToast(`Saved ${u.username}`); load(); }} />
       <DeleteUserDialog user={deleting} onClose={() => setDeleting(null)}
         onDeleted={(u) => { setDeleting(null); setToast(`Deleted ${u.username}`); load(); }} />

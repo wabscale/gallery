@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import {
   Dialog, DialogTitle, DialogContent, DialogActions, Button, TextField, MenuItem, Alert, Box, Typography,
-  IconButton, InputAdornment,
+  IconButton,
 } from '@mui/material';
-import { Visibility, VisibilityOff, AdminPanelSettings, Edit, Shield, ToggleOn, Add, DeleteOutline } from '@mui/icons-material';
+import { AdminPanelSettings, Edit, ToggleOn, Add, DeleteOutline } from '@mui/icons-material';
 import { platformAPI } from '../../../services/api';
 import { useAuth } from '../../../hooks/useAuth';
 import { SwitchRow } from '../details/fields';
@@ -14,31 +14,10 @@ const ROLES = [
   { value: 'editor', label: 'Editor', hint: 'Manages galleries only' },
 ];
 
-const blank = (orgId) => ({
-  username: '', email: '', password: '', is_active: true, is_super_admin: false,
-  memberships: orgId ? [{ organization_id: orgId, role: 'admin' }] : [],
-});
-
 const fromUser = (user) => ({
-  username: user.username, email: user.email, password: '', is_active: user.is_active, is_super_admin: user.is_super_admin,
+  username: user.username, email: user.email, is_active: user.is_active, is_super_admin: user.is_super_admin,
   memberships: (user.memberships || []).map(({ organization_id, role }) => ({ organization_id, role })),
 });
-
-const PasswordField = ({ value, onChange, editing }) => {
-  const [show, setShow] = useState(false);
-  return (
-    <TextField fullWidth type={show ? 'text' : 'password'} label={editing ? 'New password' : 'Password'} value={value}
-      onChange={(e) => onChange(e.target.value)} autoComplete="new-password"
-      helperText={editing ? 'Leave blank to keep the current password' : 'At least 8 characters'}
-      slotProps={{ input: { endAdornment: (
-        <InputAdornment position="end">
-          <IconButton onClick={() => setShow(!show)} edge="end" aria-label={show ? 'Hide password' : 'Show password'}>
-            {show ? <VisibilityOff /> : <Visibility />}
-          </IconButton>
-        </InputAdornment>
-      ) } }} />
-  );
-};
 
 const MembershipRow = ({ row, orgs, taken, onChange, onRemove }) => (
   <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
@@ -95,35 +74,29 @@ const AccessFields = ({ form, set, orgs, isSelf }) => (
   </>
 );
 
-const buildPayload = (form, editing) => {
-  const data = { ...form, memberships: form.memberships.filter((m) => m.organization_id) };
-  if (editing && !data.password) delete data.password;
-  return data;
-};
+const buildPayload = (form) => ({ ...form, memberships: form.memberships.filter((m) => m.organization_id) });
 
-const formValid = (form, editing) => form.username.trim() && form.email.includes('@')
-  && (editing ? !form.password || form.password.length >= 8 : form.password.length >= 8)
+const formValid = (form) => form.username.trim() && form.email.includes('@')
   && (form.is_super_admin || form.memberships.some((m) => m.organization_id));
 
-const useUserForm = ({ open, user, lockOrg, onSaved }) => {
-  const [form, setForm] = useState(blank(lockOrg));
+const useUserForm = ({ open, user, onSaved }) => {
+  const [form, setForm] = useState(null);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const set = (patch) => setForm((prev) => ({ ...prev, ...patch }));
 
   useEffect(() => {
-    if (open) {
-      setForm(user ? fromUser(user) : blank(lockOrg));
+    if (open && user) {
+      setForm(fromUser(user));
       setError('');
     }
-  }, [open, user, lockOrg]);
+  }, [open, user]);
 
   const save = async () => {
     setSaving(true);
     setError('');
     try {
-      const data = buildPayload(form, !!user);
-      const response = user ? await platformAPI.updateUser(user.id, data) : await platformAPI.createUser(data);
+      const response = await platformAPI.updateUser(user.id, buildPayload(form));
       onSaved(response.data);
     } catch (err) {
       setError(errorText(err, 'Failed to save user'));
@@ -134,32 +107,37 @@ const useUserForm = ({ open, user, lockOrg, onSaved }) => {
   return { form, set, error, saving, save };
 };
 
-// Create or edit any admin account. `lockOrg` pins new users to one org.
-const UserDialog = ({ open, user, orgs = [], lockOrg, onClose, onSaved }) => {
+// Edit an admin account. New accounts are made with setup links (InviteDialog).
+const UserDialog = ({ open, user: selected, orgs = [], onClose, onSaved }) => {
   const { user: me } = useAuth();
-  const editing = !!user;
-  const { form, set, error, saving, save } = useUserForm({ open, user, lockOrg, onSaved });
+  const [user, setUser] = useState(selected);
+  useEffect(() => { if (selected) setUser(selected); }, [selected]);
+  const { form, set, error, saving, save } = useUserForm({ open, user, onSaved });
+  const isSelf = user?.id === me?.id;
 
   return (
     <Dialog open={open} onClose={() => !saving && onClose()} maxWidth="sm" fullWidth>
       <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-        {editing ? <Edit fontSize="small" /> : <Shield fontSize="small" />}
-        {editing ? `Edit ${user.username}` : 'New user'}
+        <Edit fontSize="small" /> Edit {user?.username}
       </DialogTitle>
-      <DialogContent>
-        {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: 1 }}>
-          <TextField fullWidth label="Username" value={form.username} onChange={(e) => set({ username: e.target.value })} autoFocus={!editing} />
-          <TextField fullWidth type="email" label="Email" value={form.email} onChange={(e) => set({ email: e.target.value })} />
-          <PasswordField value={form.password} onChange={(password) => set({ password })} editing={editing} />
-          <AccessFields form={form} set={set} orgs={orgs} isSelf={user?.id === me?.id} />
-          {user?.id === me?.id && <Typography variant="caption" color="text.secondary">You cannot deactivate or demote your own account.</Typography>}
-        </Box>
-      </DialogContent>
+      {form && (
+        <DialogContent>
+          {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: 1 }}>
+            <TextField fullWidth label="Username" value={form.username} onChange={(e) => set({ username: e.target.value })} />
+            <TextField fullWidth type="email" label="Email" value={form.email} onChange={(e) => set({ email: e.target.value })} />
+            <Typography variant="caption" color="text.secondary">
+              To change their password, send them a reset link from the users list.
+            </Typography>
+            <AccessFields form={form} set={set} orgs={orgs} isSelf={isSelf} />
+            {isSelf && <Typography variant="caption" color="text.secondary">You cannot deactivate or demote your own account.</Typography>}
+          </Box>
+        </DialogContent>
+      )}
       <DialogActions sx={{ px: 3, pb: 2 }}>
         <Button onClick={onClose} disabled={saving}>Cancel</Button>
-        <Button variant="contained" onClick={save} disabled={saving || !formValid(form, editing)}>
-          {saving ? 'Saving...' : editing ? 'Save changes' : 'Create user'}
+        <Button variant="contained" onClick={save} disabled={saving || !form || !formValid(form)}>
+          {saving ? 'Saving...' : 'Save changes'}
         </Button>
       </DialogActions>
     </Dialog>

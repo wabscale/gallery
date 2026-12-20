@@ -1,8 +1,10 @@
 import { Box, Typography, Chip, IconButton, Tooltip } from '@mui/material';
 import { useState } from 'react';
-import { EditOutlined, DeleteOutline, LockReset, VerifiedUser, GppMaybeOutlined, NotificationsNoneOutlined } from '@mui/icons-material';
+import { EditOutlined, DeleteOutline, LockReset, VerifiedUser, GppMaybeOutlined, NotificationsNoneOutlined, KeyOutlined } from '@mui/icons-material';
 import ResetTwoFactorDialog from './ResetTwoFactorDialog';
 import UserNotificationsDialog from './UserNotificationsDialog';
+import ResetLinkDialog from '../links/ResetLinkDialog';
+import { platformAPI } from '../../../services/api';
 import { useAuth } from '../../../hooks/useAuth';
 import { ListShell, ListHeader, HeaderCell, ListRow, Cell, SkeletonRows, InitialsAvatar, StatusDot } from '../common/DataList';
 import { formatRelative, formatDateTime } from '../common/format';
@@ -10,8 +12,8 @@ import { formatRelative, formatDateTime } from '../common/format';
 const template = (showOrg) => ({
   xs: '36px minmax(0, 1fr) auto',
   md: showOrg
-    ? '36px minmax(0, 1.4fr) minmax(0, 1fr) 130px 120px 120px 148px'
-    : '36px minmax(0, 1.6fr) 130px 120px 120px 148px',
+    ? '36px minmax(0, 1.4fr) minmax(0, 1fr) 130px 120px 120px 180px'
+    : '36px minmax(0, 1.6fr) 130px 120px 120px 180px',
 });
 
 const RoleChip = ({ user }) => (
@@ -44,7 +46,7 @@ const LastLogin = ({ user }) => (
     <Tooltip title={formatDateTime(user.last_login_at)} placement="top-start">
       <Typography variant="body2" color="text.secondary" component="span">{formatRelative(user.last_login_at)}</Typography>
     </Tooltip>
-  ) : <Typography variant="body2" color="text.disabled">Never</Typography>
+  ) : <Typography variant="body2" color="text.disabled">Never signed in</Typography>
 );
 
 export const TwoFactorBadge = ({ user }) => (
@@ -56,7 +58,38 @@ export const TwoFactorBadge = ({ user }) => (
   </Tooltip>
 );
 
-const UserRow = ({ user, showOrg, isSelf, onEdit, onDelete, onReset, onNotifications, deleteLabel }) => (
+const UserActions = ({ user, isSelf, onEdit, onDelete, onReset, onNotifications, onResetLink, deleteLabel }) => (
+  <Cell align="right" sx={{ whiteSpace: 'nowrap' }}>
+    {user.two_factor_enabled && onReset && (
+      <Tooltip title="Reset two-factor"><IconButton size="small" onClick={() => onReset(user)} aria-label={`Reset two-factor for ${user.username}`}><LockReset fontSize="small" /></IconButton></Tooltip>
+    )}
+    {onResetLink && user.is_active && (
+      <Tooltip title="Send a reset link">
+        <IconButton size="small" onClick={() => onResetLink(user)} aria-label={`Send a reset link to ${user.username}`}>
+          <KeyOutlined fontSize="small" />
+        </IconButton>
+      </Tooltip>
+    )}
+    {onNotifications && (
+      <Tooltip title="Email notifications">
+        <IconButton size="small" onClick={() => onNotifications(user)} aria-label={`Email notifications for ${user.username}`}>
+          <NotificationsNoneOutlined fontSize="small" />
+        </IconButton>
+      </Tooltip>
+    )}
+    <Tooltip title="Edit"><IconButton size="small" onClick={() => onEdit(user)} aria-label={`Edit ${user.username}`}><EditOutlined fontSize="small" /></IconButton></Tooltip>
+    {!isSelf && (
+      <Tooltip title={deleteLabel}>
+        <IconButton size="small" onClick={() => onDelete(user)} aria-label={`${deleteLabel} ${user.username}`}
+          sx={{ '@media (hover: hover)': { '&:hover': { color: 'error.main' } } }}>
+          <DeleteOutline fontSize="small" />
+        </IconButton>
+      </Tooltip>
+    )}
+  </Cell>
+);
+
+const UserRow = ({ user, showOrg, isSelf, onEdit, onDelete, onReset, onNotifications, onResetLink, deleteLabel }) => (
   <ListRow template={template(showOrg)} dimmed={!user.is_active}>
     <InitialsAvatar name={user.username} />
     <Cell>
@@ -83,34 +116,23 @@ const UserRow = ({ user, showOrg, isSelf, onEdit, onDelete, onReset, onNotificat
       <Box sx={{ mt: 0.25 }}><TwoFactorBadge user={user} /></Box>
     </Cell>
     <Cell hideBelow="md"><LastLogin user={user} /></Cell>
-    <Cell align="right" sx={{ whiteSpace: 'nowrap' }}>
-      {user.two_factor_enabled && onReset && (
-        <Tooltip title="Reset two-factor"><IconButton size="small" onClick={() => onReset(user)} aria-label={`Reset two-factor for ${user.username}`}><LockReset fontSize="small" /></IconButton></Tooltip>
-      )}
-      {onNotifications && (
-        <Tooltip title="Email notifications">
-          <IconButton size="small" onClick={() => onNotifications(user)} aria-label={`Email notifications for ${user.username}`}>
-            <NotificationsNoneOutlined fontSize="small" />
-          </IconButton>
-        </Tooltip>
-      )}
-      <Tooltip title="Edit"><IconButton size="small" onClick={() => onEdit(user)} aria-label={`Edit ${user.username}`}><EditOutlined fontSize="small" /></IconButton></Tooltip>
-      {!isSelf && (
-        <Tooltip title={deleteLabel}>
-          <IconButton size="small" onClick={() => onDelete(user)} aria-label={`${deleteLabel} ${user.username}`}
-            sx={{ '@media (hover: hover)': { '&:hover': { color: 'error.main' } } }}>
-            <DeleteOutline fontSize="small" />
-          </IconButton>
-        </Tooltip>
-      )}
-    </Cell>
+    <UserActions user={user} isSelf={isSelf} onEdit={onEdit} onDelete={onDelete} onReset={onReset}
+      onNotifications={onNotifications} onResetLink={onResetLink} deleteLabel={deleteLabel} />
   </ListRow>
 );
 
-const UserTable = ({ users, loading, showOrg, onEdit, onDelete, onChanged, empty, deleteLabel = 'Delete' }) => {
+// onLinkCreated runs after a reset link is made (e.g. to refresh open links).
+const UserTable = ({ users, loading, showOrg, onEdit, onDelete, onChanged, onLinkCreated, empty, deleteLabel = 'Delete' }) => {
   const { user: me } = useAuth();
   const [resetting, setResetting] = useState(null);
   const [notifying, setNotifying] = useState(null);
+  const [linking, setLinking] = useState(null);
+  const supers = me?.is_super_admin;
+  const createResetLink = async (user, sendEmail) => {
+    const r = await platformAPI.resetLink(user.id, sendEmail);
+    onLinkCreated?.();
+    return r.data;
+  };
   return (
     <ListShell>
       <ListHeader template={template(showOrg).md}>
@@ -126,9 +148,11 @@ const UserTable = ({ users, loading, showOrg, onEdit, onDelete, onChanged, empty
       {!loading && users.length === 0 && empty}
       {users.map((u) => (
         <UserRow key={u.id} user={u} showOrg={showOrg} isSelf={u.id === me?.id} onEdit={onEdit} onDelete={onDelete} deleteLabel={deleteLabel}
-          onReset={me?.is_super_admin ? setResetting : undefined} onNotifications={me?.is_super_admin ? setNotifying : undefined} />
+          onReset={supers ? setResetting : undefined} onNotifications={supers ? setNotifying : undefined}
+          onResetLink={supers ? setLinking : undefined} />
       ))}
       <UserNotificationsDialog user={notifying} onClose={() => setNotifying(null)} />
+      <ResetLinkDialog user={linking} onCreate={createResetLink} onClose={() => setLinking(null)} />
       <ResetTwoFactorDialog user={resetting} isSelf={resetting?.id === me?.id} onClose={() => setResetting(null)}
         onDone={(u) => { setResetting(null); onChanged?.(u); }} />
     </ListShell>

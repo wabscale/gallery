@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import {
   Container, Typography, Box, Button, IconButton, Dialog, DialogTitle, Tooltip, DialogContent, DialogActions, Alert, Chip, Snackbar,
 } from '@mui/material';
-import { EditOutlined, DeleteOutline, PersonAdd, Visibility } from '@mui/icons-material';
+import { EditOutlined, DeleteOutline, PersonAddAlt1, Visibility, KeyOutlined } from '@mui/icons-material';
 import { membersAPI } from '../../../services/api';
 import { useAuth } from '../../../hooks/useAuth';
 import { useAdminOrg } from '../../../hooks/useAdminOrg';
@@ -10,10 +10,14 @@ import { ListShell, ListHeader, HeaderCell, ListRow, Cell, SkeletonRows, Initial
 import { formatRelative, formatDate } from '../common/format';
 import { TwoFactorBadge } from '../platform/UserTable';
 import MemberDialog, { ROLE_INFO } from './MemberDialog';
+import InviteDialog from '../links/InviteDialog';
+import ResetLinkDialog from '../links/ResetLinkDialog';
+import OpenLinksPanel from '../links/OpenLinksPanel';
+import { useOpenLinks } from '../links/useOpenLinks';
 
 const TEMPLATE = {
   xs: '40px minmax(0, 1fr) auto',
-  md: '40px minmax(0, 1.3fr) 120px 100px 140px 90px 96px',
+  md: '40px minmax(0, 1.3fr) 120px 100px 140px 90px 128px',
 };
 
 const RoleChip = ({ member }) => (
@@ -22,7 +26,7 @@ const RoleChip = ({ member }) => (
     : <Chip size="small" variant="outlined" label={ROLE_INFO[member.role]?.label || member.role} sx={{ height: 22, fontWeight: 600 }} />
 );
 
-const MemberRow = ({ member, isSelf, canManage, onEdit, onDelete }) => (
+const MemberRow = ({ member, isSelf, canManage, onEdit, onDelete, onResetLink }) => (
   <ListRow template={TEMPLATE} dimmed={!member.is_active}>
     <InitialsAvatar name={member.username} />
     <Cell>
@@ -40,7 +44,7 @@ const MemberRow = ({ member, isSelf, canManage, onEdit, onDelete }) => (
     </Cell>
     <Cell hideBelow="md">
       <Tooltip title={member.last_login_at ? formatDate(member.last_login_at) : 'Never signed in'} placement="top-start">
-        <Typography variant="body2" color="text.secondary" component="span">{member.last_login_at ? formatRelative(member.last_login_at) : 'Never'}</Typography>
+        <Typography variant="body2" color="text.secondary" component="span">{member.last_login_at ? formatRelative(member.last_login_at) : 'Never signed in'}</Typography>
       </Tooltip>
     </Cell>
     <Cell hideBelow="md"><Typography variant="body2" color="text.secondary">{member.gallery_count}</Typography></Cell>
@@ -48,6 +52,13 @@ const MemberRow = ({ member, isSelf, canManage, onEdit, onDelete }) => (
       {canManage && (
         <>
           <Tooltip title="Edit"><IconButton size="small" onClick={() => onEdit(member)}><EditOutlined fontSize="small" /></IconButton></Tooltip>
+          {!isSelf && member.is_active && (
+            <Tooltip title="Send a reset link">
+              <IconButton size="small" onClick={() => onResetLink(member)} aria-label={`Send a reset link to ${member.username}`}>
+                <KeyOutlined fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          )}
           {!isSelf && (
             <Tooltip title="Remove">
               <IconButton size="small" onClick={() => onDelete(member)} sx={{ '@media (hover: hover)': { '&:hover': { color: 'error.main' } } }}>
@@ -99,7 +110,7 @@ const RemoveMemberDialog = ({ member, onClose, onConfirm }) => (
   </Dialog>
 );
 
-const MemberList = ({ members, loading, user, canManage, onEdit, onDelete }) => (
+const MemberList = ({ members, loading, user, canManage, onEdit, onDelete, onResetLink }) => (
   <ListShell>
     <ListHeader template={TEMPLATE.md}>
       <span /><HeaderCell>Member</HeaderCell><HeaderCell>Role</HeaderCell><HeaderCell>Status</HeaderCell>
@@ -108,29 +119,28 @@ const MemberList = ({ members, loading, user, canManage, onEdit, onDelete }) => 
     {loading && <SkeletonRows count={3} />}
     {members.map((m) => (
       <MemberRow key={m.id} member={m} isSelf={m.id === user.id} canManage={canManage && (!m.is_super_admin || user.is_super_admin)}
-        onEdit={onEdit} onDelete={onDelete} />
+        onEdit={onEdit} onDelete={onDelete} onResetLink={onResetLink} />
     ))}
   </ListShell>
 );
 
-const Team = () => {
-  const { user } = useAuth();
-  const { org } = useAdminOrg();
-  const { members, loading, load } = useMembers();
+const createInvite = (body) => membersAPI.invite(body).then((r) => r.data);
+
+// Dialog state and actions for the team page.
+const useTeamActions = (load, links) => {
   const [dialog, setDialog] = useState({ open: false, member: null });
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [inviting, setInviting] = useState(false);
+  const [linking, setLinking] = useState(null);
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
-  const canManage = user.is_org_admin;
 
   const save = async (data) => {
-    if (dialog.member) await membersAPI.update(dialog.member.id, data);
-    else await membersAPI.create(data);
+    await membersAPI.update(dialog.member.id, data);
     setDialog({ open: false, member: null });
-    setToast(dialog.member ? 'Member updated' : 'Member added');
+    setToast('Member updated');
     load();
   };
-
   const remove = async () => {
     try {
       const response = await membersAPI.delete(deleteTarget.id);
@@ -141,23 +151,51 @@ const Team = () => {
     }
     setDeleteTarget(null);
   };
+  const createResetLink = async (member, sendEmail) => {
+    const r = await membersAPI.resetLink(member.id, sendEmail);
+    links.reload();
+    return r.data;
+  };
+  return {
+    dialog, setDialog, deleteTarget, setDeleteTarget, inviting, setInviting, linking, setLinking,
+    error, setError, toast, setToast, save, remove, createResetLink,
+  };
+};
+
+const TeamDialogs = ({ a, user, links }) => (
+  <>
+    <MemberDialog open={a.dialog.open} member={a.dialog.member} isSelf={a.dialog.member?.id === user.id}
+      onClose={() => a.setDialog({ open: false, member: null })} onSave={a.save} />
+    <RemoveMemberDialog member={a.deleteTarget} onClose={() => a.setDeleteTarget(null)} onConfirm={a.remove} />
+    <InviteDialog open={a.inviting} onCreate={createInvite} onClose={() => { a.setInviting(false); links.reload(); }} />
+    <ResetLinkDialog user={a.linking} onCreate={a.createResetLink} onClose={() => a.setLinking(null)} />
+    <Snackbar open={!!a.toast} autoHideDuration={2500} onClose={() => a.setToast('')} message={a.toast} anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }} />
+  </>
+);
+
+const Team = () => {
+  const { user } = useAuth();
+  const { org } = useAdminOrg();
+  const { members, loading, load } = useMembers();
+  const canManage = user.is_org_admin;
+  const links = useOpenLinks(membersAPI.links, membersAPI.revokeLink, canManage);
+  const a = useTeamActions(load, links);
+  const error = a.error || links.error;
 
   return (
     <Container maxWidth="lg" sx={{ py: { xs: 2.5, sm: 4 } }}>
       <PageHeader
         title="Team"
         subtitle={loading ? ' ' : `${members.length} ${members.length === 1 ? 'person manages' : 'people manage'} ${org.name}`}
-        action={canManage && <Button variant="contained" startIcon={<PersonAdd />} onClick={() => setDialog({ open: true, member: null })} sx={{ flexShrink: 0 }}>Add member</Button>}
+        action={canManage && <Button variant="contained" startIcon={<PersonAddAlt1 />} onClick={() => a.setInviting(true)} sx={{ flexShrink: 0 }}>Invite</Button>}
       />
       {!canManage && <Alert severity="info" icon={<Visibility />} sx={{ mb: 2 }}>Only organization admins can add or change team members.</Alert>}
-      {error && <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError('')}>{error}</Alert>}
+      {error && <Alert severity="error" sx={{ mb: 2 }} onClose={() => { a.setError(''); links.setError(''); }}>{error}</Alert>}
+      {canManage && <OpenLinksPanel links={links.links} onRevoke={links.revoke} />}
       <MemberList members={members} loading={loading} user={user} canManage={canManage}
-        onEdit={(member) => setDialog({ open: true, member })} onDelete={setDeleteTarget} />
+        onEdit={(member) => a.setDialog({ open: true, member })} onDelete={a.setDeleteTarget} onResetLink={a.setLinking} />
       <RolesLegend />
-      <MemberDialog open={dialog.open} member={dialog.member} isSelf={dialog.member?.id === user.id}
-        onClose={() => setDialog({ open: false, member: null })} onSave={save} />
-      <RemoveMemberDialog member={deleteTarget} onClose={() => setDeleteTarget(null)} onConfirm={remove} />
-      <Snackbar open={!!toast} autoHideDuration={2500} onClose={() => setToast('')} message={toast} anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }} />
+      <TeamDialogs a={a} user={user} links={links} />
     </Container>
   );
 };

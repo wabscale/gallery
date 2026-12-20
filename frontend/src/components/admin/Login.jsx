@@ -13,7 +13,7 @@ import { getThemeSpec } from '../../site/themes';
 
 // Branding for the organization behind the current host, so a photographer
 // signing in on their own domain sees their own name and logo.
-const useHostBrand = () => {
+export const useHostBrand = () => {
   const [brand, setBrand] = useState(null);
   useEffect(() => {
     siteAPI.get()
@@ -32,7 +32,7 @@ const useHostBrand = () => {
   return brand;
 };
 
-const BrandPanel = ({ brand }) => (
+export const BrandPanel = ({ brand }) => (
   <Box sx={{
     position: 'relative', display: { xs: 'none', md: 'flex' }, flexDirection: 'column', justifyContent: 'space-between',
     p: 5, overflow: 'hidden', color: '#fff', bgcolor: '#0b0b10',

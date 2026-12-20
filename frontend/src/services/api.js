@@ -46,7 +46,8 @@ api.interceptors.response.use(
     if (error.response?.status === 401) {
       const path = window.location.pathname;
       const isAdminRoute = path.startsWith('/admin');
-      const isLoginPage = path === '/admin/login';
+      // The setup page is used signed out (and while a pending sign-in expires).
+      const isLoginPage = path === '/admin/login' || path === '/admin/setup';
       const isAuthCheck = error.config?.url === '/auth/me';
       if (isAdminRoute && !isLoginPage && !isAuthCheck) {
         window.location.href = '/admin/login';
@@ -80,6 +81,9 @@ export const authAPI = {
   confirmSetup: (code) => api.post('/auth/2fa/setup', { code }),
   verify: (code) => api.post('/auth/2fa/verify', { code }),
   verifyRecovery: (recoveryCode) => api.post('/auth/2fa/verify', { recovery_code: recoveryCode }),
+  // Setup links (invites and account resets) sent by an admin
+  linkDetails: (token) => api.get('/auth/setup', { params: { token } }),
+  redeemLink: (token, data) => api.post('/auth/setup', { token, ...data }),
 };
 
 export const accountAPI = {
@@ -195,6 +199,10 @@ export const membersAPI = {
   create: (data) => api.post('/admin/members', data),
   update: (id, data) => api.put(`/admin/members/${id}`, data),
   delete: (id) => api.delete(`/admin/members/${id}`),
+  invite: (data) => api.post('/admin/invites', data),
+  links: () => api.get('/admin/links'),
+  revokeLink: (id) => api.delete(`/admin/links/${id}`),
+  resetLink: (id, sendEmail) => api.post(`/admin/members/${id}/reset-link`, { send_email: sendEmail }),
 };
 
 export const inquiriesAPI = {
@@ -224,6 +232,10 @@ export const platformAPI = {
   deleteUser: (id) => api.delete(`/platform/users/${id}`),
   auditLogs: (page = 1, organizationId) => api.get('/platform/audit-logs', { params: { page, organization_id: organizationId || undefined } }),
   resetTwoFactor: (id) => api.post(`/platform/users/${id}/reset-2fa`),
+  invite: (data) => api.post('/platform/invites', data),
+  links: () => api.get('/platform/links'),
+  revokeLink: (id) => api.delete(`/platform/links/${id}`),
+  resetLink: (id, sendEmail) => api.post(`/platform/users/${id}/reset-link`, { send_email: sendEmail }),
   userNotifications: (id) => api.get(`/platform/users/${id}/notifications`),
   updateUserNotifications: (id, data) => api.put(`/platform/users/${id}/notifications`, data),
   addOrgMember: (orgId, userId, role) => api.post(`/platform/organizations/${orgId}/members`, { user_id: userId, role }),

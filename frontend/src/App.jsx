@@ -8,6 +8,7 @@ import PublicSite from './site/PublicSite';
 
 // The admin panel is a separate chunk so visitors never download it.
 const Login = lazy(() => import('./components/admin/Login'));
+const SetupAccount = lazy(() => import('./components/admin/setup/SetupAccount'));
 const AdminLayout = lazy(() => import('./components/admin/AdminLayout'));
 const OrgDashboard = lazy(() => import('./components/admin/dashboard/OrgDashboard'));
 const GalleryManager = lazy(() => import('./components/admin/GalleryManager'));
@@ -103,6 +104,7 @@ function App() {
       <Routes>
         <Route path="/admin" element={<AdminRoot />}>
           <Route path="login" element={<Login />} />
+          <Route path="setup" element={<SetupAccount />} />
           <Route element={<ProtectedArea />}>
             <Route index element={<OrgDashboard />} />
             <Route path="galleries" element={<GalleryManager />} />

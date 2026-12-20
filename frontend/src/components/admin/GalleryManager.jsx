@@ -2,10 +2,10 @@ import { useState, useEffect, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { Container, Button, Alert, Snackbar } from '@mui/material';
 import { Add, PhotoLibrary, SearchOff } from '@mui/icons-material';
-import { galleriesAPI } from '../../services/api';
+import { galleriesAPI, sharingAPI, absoluteUrl } from '../../services/api';
 import { ListShell, SkeletonRows, EmptyState, PageHeader } from './common/DataList';
 import { serverTime } from './common/format';
-import { galleryPublicUrl } from './galleries/links';
+import { galleryPublicUrl, copyPendingText } from './galleries/links';
 import GalleryToolbar from './galleries/GalleryToolbar';
 import GalleryListView from './galleries/GalleryListView';
 import GalleryGridView from './galleries/GalleryGridView';
@@ -27,6 +27,55 @@ const useVisibleGalleries = (galleries, { search, filter, sort }) => useMemo(() 
     .filter((g) => !query || g.name.toLowerCase().includes(query) || g.slug.includes(query))
     .sort(SORTERS[sort]);
 }, [galleries, search, filter, sort]);
+
+// One-click row actions: flip public/private, and copy the client share link
+// (created first when the gallery has none). `busy` holds "<action>-<id>" keys.
+const useQuickActions = (setGalleries, setToast, setError) => {
+  const [busy, setBusy] = useState(() => new Set());
+  const mark = (key, on) => setBusy((prev) => {
+    const next = new Set(prev);
+    if (on) next.add(key); else next.delete(key);
+    return next;
+  });
+  const patch = (id, changes) => setGalleries((prev) => prev.map((g) => (g.id === id ? { ...g, ...changes } : g)));
+
+  const onToggleVisibility = async (gallery) => {
+    const key = `visibility-${gallery.id}`;
+    mark(key, true);
+    patch(gallery.id, { is_public: !gallery.is_public });
+    try {
+      await galleriesAPI.update(gallery.id, { is_public: !gallery.is_public });
+      setToast(`"${gallery.name}" is now ${gallery.is_public ? 'private' : 'public'}`);
+    } catch (err) {
+      patch(gallery.id, { is_public: gallery.is_public });
+      setError(err.response?.data?.error || `Could not change the visibility of "${gallery.name}"`);
+    } finally {
+      mark(key, false);
+    }
+  };
+
+  const onShare = async (gallery) => {
+    const key = `share-${gallery.id}`;
+    mark(key, true);
+    const link = gallery.share_url
+      ? Promise.resolve(gallery.share_url)
+      : sharingAPI.createLink(gallery.id).then((r) => {
+        patch(gallery.id, { share_url: r.data.share_url });
+        return r.data.share_url;
+      });
+    try {
+      await copyPendingText(link.then(absoluteUrl));
+      setToast(gallery.share_url ? 'Client link copied' : 'Client link created and copied');
+    } catch (err) {
+      setError(err.response ? (err.response.data?.error || 'Could not create a client link')
+        : 'Your browser blocked the clipboard. Click the link button again to copy the client link.');
+    } finally {
+      mark(key, false);
+    }
+  };
+
+  return { busy, onToggleVisibility, onShare };
+};
 
 // Loads galleries and exposes the row actions shared by both views.
 const useGalleryData = () => {
@@ -70,7 +119,9 @@ const useGalleryData = () => {
     setToast('Link copied');
   };
 
+  const quick = useQuickActions(setGalleries, setToast, setError);
   const handlers = {
+    ...quick,
     onEdit: (gallery) => navigate(`/admin/galleries/${gallery.id}`),
     onCopy: copyLink,
     onDelete: setDeleteTarget,

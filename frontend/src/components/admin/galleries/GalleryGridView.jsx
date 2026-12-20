@@ -1,9 +1,9 @@
 import { Box, Card, Grid, Typography } from '@mui/material';
 import { formatRelative } from '../common/format';
-import { GalleryCover, VisibilityChip, FeatureBadges } from './GalleryBadges';
+import { GalleryCover, VisibilityToggle, FeatureBadges } from './GalleryBadges';
 import GalleryActions from './GalleryActions';
 
-const GalleryTile = ({ gallery, onEdit, onCopy, onDelete }) => (
+const GalleryTile = ({ gallery, busy, onEdit, onToggleVisibility, ...actions }) => (
   <Card
     onClick={() => onEdit(gallery)}
     sx={{
@@ -15,7 +15,8 @@ const GalleryTile = ({ gallery, onEdit, onCopy, onDelete }) => (
     <Box sx={{ position: 'relative' }}>
       <GalleryCover gallery={gallery} size="medium" sx={{ aspectRatio: { xs: '16 / 9', sm: '4 / 3' }, borderRadius: 0, border: 'none', '& > svg': { fontSize: 48 } }} />
       <Box sx={{ position: 'absolute', top: 10, left: 10 }}>
-        <VisibilityChip isPublic={gallery.is_public} overlay />
+        <VisibilityToggle overlay isPublic={gallery.is_public} busy={busy.has(`visibility-${gallery.id}`)}
+          onToggle={() => onToggleVisibility(gallery)} />
       </Box>
       <Box
         sx={{
@@ -58,7 +59,7 @@ const GalleryTile = ({ gallery, onEdit, onCopy, onDelete }) => (
           {formatRelative(gallery.created_at)}
         </Typography>
       </Box>
-      <GalleryActions gallery={gallery} onEdit={onEdit} onCopy={onCopy} onDelete={onDelete} />
+      <GalleryActions gallery={gallery} sharing={busy.has(`share-${gallery.id}`)} onEdit={onEdit} {...actions} />
     </Box>
   </Card>
 );

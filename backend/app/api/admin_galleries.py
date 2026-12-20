@@ -53,6 +53,7 @@ def _summary(g, synced_ids=None):
         'image_count': g.image_count,
         'owner_id': g.owner_id,
         'public_url': public_url(g),
+        'share_url': share_url(g),
         'drive_synced': g.id in synced,
         'created_at': to_utc_iso(g.created_at),
         'updated_at': to_utc_iso(g.updated_at),

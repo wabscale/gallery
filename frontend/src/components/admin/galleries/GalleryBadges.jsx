@@ -1,4 +1,4 @@
-import { Box, Chip } from '@mui/material';
+import { Box, Chip, ButtonBase, Tooltip, CircularProgress } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import { Lock, AlternateEmail, Download, BrandingWatermark, PhotoLibrary, Favorite, Star } from '@mui/icons-material';
 import { IconBadge } from '../common/DataList';
@@ -38,6 +38,51 @@ export const VisibilityChip = ({ isPublic, overlay }) => (
       '& .MuiChip-label': { pl: 0.75 },
     }}
   />
+);
+
+const toneColor = (theme, isPublic) => (isPublic ? theme.palette.primary.main : theme.palette.text.secondary);
+
+const MiniSwitch = ({ on, busy }) => (
+  <Box aria-hidden sx={{
+    position: 'relative', width: 24, height: 14, borderRadius: 7, flexShrink: 0, transition: 'background-color 0.2s',
+    bgcolor: (t) => alpha(toneColor(t, on), on ? 0.35 : 0.2),
+  }}>
+    <Box sx={{
+      position: 'absolute', top: 2, left: on ? 12 : 2, width: 10, height: 10, borderRadius: '50%',
+      display: 'flex', alignItems: 'center', justifyContent: 'center',
+      bgcolor: on ? 'primary.main' : 'text.disabled', transition: 'left 0.2s ease, background-color 0.2s',
+      boxShadow: (t) => (on ? `0 0 6px ${t.palette.primary.main}` : 'none'),
+      '@media (prefers-reduced-motion: reduce)': { transition: 'none' },
+    }}>
+      {busy && <CircularProgress size={8} thickness={7} sx={{ color: 'background.paper' }} />}
+    </Box>
+  </Box>
+);
+
+// One-click public/private switch styled like VisibilityChip. Clicks don't
+// reach the row underneath, which would open the editor.
+export const VisibilityToggle = ({ isPublic, busy, onToggle, overlay }) => (
+  <Tooltip title={isPublic ? 'Public: listed on your site. Click to make private.' : 'Private: only people with a link. Click to make public.'}>
+    <ButtonBase
+      role="switch" aria-checked={isPublic} aria-label={isPublic ? 'Make gallery private' : 'Make gallery public'}
+      disabled={busy}
+      onClick={(e) => { e.stopPropagation(); onToggle(); }}
+      sx={{
+        display: 'inline-flex', alignItems: 'center', gap: 0.75, height: 24, pl: 0.6, pr: 1, borderRadius: 3,
+        fontSize: '0.7rem', fontWeight: 600, letterSpacing: '0.04em', fontFamily: 'inherit',
+        color: isPublic ? 'primary.main' : 'text.secondary',
+        bgcolor: (t) => (overlay ? 'rgba(10, 10, 15, 0.7)' : alpha(toneColor(t, isPublic), 0.1)),
+        border: '1px solid', borderColor: (t) => alpha(toneColor(t, isPublic), 0.35),
+        backdropFilter: overlay ? 'blur(6px)' : 'none',
+        transition: 'border-color 0.2s, background-color 0.2s, color 0.2s',
+        '@media (hover: hover)': { '&:hover': { borderColor: (t) => alpha(toneColor(t, isPublic), 0.7) } },
+        '&.Mui-focusVisible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: 2 },
+      }}
+    >
+      <MiniSwitch on={isPublic} busy={busy} />
+      {isPublic ? 'Public' : 'Private'}
+    </ButtonBase>
+  </Tooltip>
 );
 
 // Feature flags are only shown when enabled so a row stays quiet by default.

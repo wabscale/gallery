@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Box, IconButton, Tooltip, Menu, MenuItem, ListItemIcon, ListItemText, Divider } from '@mui/material';
-import { OpenInNew, ContentCopy, DeleteOutline, Edit, MoreVert } from '@mui/icons-material';
+import { Box, IconButton, Tooltip, Menu, MenuItem, ListItemIcon, ListItemText, Divider, CircularProgress } from '@mui/material';
+import { OpenInNew, ContentCopy, DeleteOutline, Edit, MoreVert, AddLink, Link as LinkIcon } from '@mui/icons-material';
 import { galleryPublicUrl } from './links';
 
 const stop = (handler) => (e) => {
@@ -8,7 +8,19 @@ const stop = (handler) => (e) => {
   handler?.();
 };
 
-const InlineActions = ({ gallery, onCopy, onDelete }) => (
+export const shareLabel = (gallery) => (gallery.share_url ? 'Copy client link' : 'Create client link and copy it');
+
+const ShareButton = ({ gallery, sharing, onShare }) => (
+  <Tooltip title={shareLabel(gallery)}>
+    <span>
+      <IconButton size="small" aria-label={shareLabel(gallery)} disabled={sharing} onClick={stop(() => onShare(gallery))}>
+        {sharing ? <CircularProgress size={16} /> : gallery.share_url ? <LinkIcon fontSize="small" /> : <AddLink fontSize="small" />}
+      </IconButton>
+    </span>
+  </Tooltip>
+);
+
+const InlineActions = ({ gallery, sharing, onCopy, onShare, onDelete }) => (
   <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 0.5 }}>
     <Tooltip title="Open public page">
       <IconButton
@@ -22,8 +34,9 @@ const InlineActions = ({ gallery, onCopy, onDelete }) => (
         <OpenInNew fontSize="small" />
       </IconButton>
     </Tooltip>
-    <Tooltip title="Copy link">
-      <IconButton size="small" onClick={stop(() => onCopy(gallery))}>
+    <ShareButton gallery={gallery} sharing={sharing} onShare={onShare} />
+    <Tooltip title="Copy public link">
+      <IconButton size="small" aria-label="Copy public link" onClick={stop(() => onCopy(gallery))}>
         <ContentCopy fontSize="small" />
       </IconButton>
     </Tooltip>
@@ -39,7 +52,7 @@ const InlineActions = ({ gallery, onCopy, onDelete }) => (
   </Box>
 );
 
-const MenuActions = ({ gallery, onEdit, onCopy, onDelete }) => {
+const MenuActions = ({ gallery, sharing, onEdit, onCopy, onShare, onDelete }) => {
   const [anchor, setAnchor] = useState(null);
   const run = (handler) => stop(() => {
     setAnchor(null);
@@ -70,9 +83,13 @@ const MenuActions = ({ gallery, onEdit, onCopy, onDelete }) => {
           <ListItemIcon><OpenInNew fontSize="small" /></ListItemIcon>
           <ListItemText>Open public page</ListItemText>
         </MenuItem>
+        <MenuItem onClick={run(onShare)} disabled={sharing}>
+          <ListItemIcon>{gallery.share_url ? <LinkIcon fontSize="small" /> : <AddLink fontSize="small" />}</ListItemIcon>
+          <ListItemText>{shareLabel(gallery)}</ListItemText>
+        </MenuItem>
         <MenuItem onClick={run(onCopy)}>
           <ListItemIcon><ContentCopy fontSize="small" /></ListItemIcon>
-          <ListItemText>Copy link</ListItemText>
+          <ListItemText>Copy public link</ListItemText>
         </MenuItem>
         <Divider />
         <MenuItem onClick={run(onDelete)} sx={{ color: 'error.main' }}>

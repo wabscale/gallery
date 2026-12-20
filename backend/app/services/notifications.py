@@ -170,6 +170,28 @@ def access_changed(admin, changes, actor):
 
 # -- organization ------------------------------------------------------------
 
+def setup_link(link, url, actor):
+    """An admin chose to email a setup link (invite or reset). Always sent: the person asked for it."""
+    org = link.organization
+    place = org.name if org else 'the platform'
+    who = actor.username if actor else 'An administrator'
+    invite = link.purpose == 'invite'
+    send_email(link.email, {
+        'subject': f"You're invited to {place}" if invite else f'Reset your {place} account',
+        'eyebrow': 'Welcome' if invite else 'Security',
+        'heading': f'Set up your account for {place}' if invite else 'Choose a new password',
+        'preheader': f'{who} sent you a one-time setup link.',
+        'paragraphs': [
+            f'{who} invited you to {place}. Choose a username and password, then set up two-factor '
+            'authentication with an authenticator app.' if invite else
+            f'{who} reset your account. Choose a new password, then set up two-factor authentication again. '
+            'Your old password and authenticator stop working once you do.',
+            f"The link works once and expires on {link.expires_at.strftime('%b %d, %Y at %H:%M UTC')}."],
+        'button': {'label': 'Set up my account' if invite else 'Choose a new password', 'url': url},
+        'footnote': "If you weren't expecting this, you can ignore it.",
+    }, org)
+
+
 def _org_email(org, pref, content):
     for member in _members(org, pref):
         send_email(member.email, {**content, 'reason': f'You get this because of your "{PREFERENCES[pref][0]}" '

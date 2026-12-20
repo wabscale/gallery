@@ -426,6 +426,36 @@ class DriveSyncFolder(db.Model):
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
 
 
+class AccountLink(db.Model):
+    """A one-time setup link: an invite to create an account, or a reset of an
+    existing one (new password and two-factor). Only a hash of the token is
+    stored; an invite has no Admin row until it is used."""
+    __tablename__ = 'account_links'
+
+    PURPOSES = ('invite', 'reset')
+
+    id = db.Column(db.Integer, primary_key=True)
+    token_hash = db.Column(db.String(64), unique=True, nullable=False)
+    purpose = db.Column(db.String(10), nullable=False)
+    email = db.Column(db.String(120), nullable=False)
+    # What an invite grants: a membership (organization + role) and/or super admin.
+    organization_id = db.Column(db.Integer, db.ForeignKey('organizations.id', ondelete='CASCADE'), nullable=True,
+                                index=True)
+    role = db.Column(db.String(20), nullable=True)
+    is_super_admin = db.Column(db.Boolean, default=False, nullable=False)
+    # Whose account a reset link is for.
+    user_id = db.Column(db.Integer, db.ForeignKey('admins.id', ondelete='CASCADE'), nullable=True, index=True)
+    created_by_id = db.Column(db.Integer, nullable=True)
+    emailed = db.Column(db.Boolean, default=False, nullable=False)
+    expires_at = db.Column(db.DateTime, nullable=False)
+    used_at = db.Column(db.DateTime, nullable=True)
+    revoked_at = db.Column(db.DateTime, nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+
+    organization = db.relationship('Organization')
+    user = db.relationship('Admin', foreign_keys=[user_id])
+
+
 class SchemaMigration(db.Model):
     __tablename__ = 'schema_migrations'
 

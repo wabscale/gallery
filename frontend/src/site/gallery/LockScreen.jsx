@@ -73,13 +73,13 @@ const GateForm = ({ slug, gate, lock, onUnlocked }) => {
   );
 };
 
-const CoverArt = ({ url, sx }) => (
+const CoverArt = ({ url, alt = '', sx }) => (
   <Box sx={{
     position: 'relative', overflow: 'hidden', ...sx,
     background: (t) => `linear-gradient(135deg, ${alpha(t.palette.primary.main, 0.35)}, ${alpha(t.palette.secondary.main, 0.2)})`,
   }}>
     {url ? (
-      <Box component="img" src={url} alt="" sx={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', animation: 'lockZoom 18s ease-out both',
+      <Box component="img" src={url} alt={alt} sx={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', animation: 'lockZoom 18s ease-out both',
         '@keyframes lockZoom': { from: { transform: 'scale(1.08)' }, to: { transform: 'scale(1)' } } }} />
     ) : (
       <Box sx={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', color: (t) => alpha(t.palette.text.primary, 0.25) }}>
@@ -91,14 +91,14 @@ const CoverArt = ({ url, sx }) => (
 
 const SplitLock = ({ lock, form }) => (
   <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1.1fr 1fr' }, minHeight: { md: 'calc(100vh - 72px)' } }}>
-    <CoverArt url={lock.cover_url} sx={{ minHeight: { xs: 240, sm: 320, md: 'auto' } }} />
+    <CoverArt url={lock.cover_url} alt={lock.gallery_name ? `Cover of ${lock.gallery_name}` : ''} sx={{ minHeight: { xs: 240, sm: 320, md: 'auto' } }} />
     <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', p: { xs: 3, sm: 6 } }}>{form}</Box>
   </Box>
 );
 
 const CoverLock = ({ lock, form }) => (
   <Box sx={{ position: 'relative', minHeight: 'calc(100vh - 72px)', display: 'flex', alignItems: 'center', justifyContent: 'center', p: 2 }}>
-    <CoverArt url={lock.cover_url} sx={{ position: 'absolute', inset: 0, '& img': { filter: 'blur(2px) brightness(0.55)' } }} />
+    <CoverArt url={lock.cover_url} alt={lock.gallery_name ? `Cover of ${lock.gallery_name}` : ''} sx={{ position: 'absolute', inset: 0, '& img': { filter: 'blur(2px) brightness(0.55)' } }} />
     <Box sx={{
       position: 'relative', p: { xs: 3, sm: 5 }, width: '100%', maxWidth: 460, display: 'flex', justifyContent: 'center',
       bgcolor: (t) => alpha(t.palette.background.default, t.palette.mode === 'dark' ? 0.72 : 0.86),
@@ -113,7 +113,7 @@ const CoverLock = ({ lock, form }) => (
 const CardLock = ({ lock, form }) => (
   <Box sx={{ minHeight: 'calc(100vh - 72px)', display: 'flex', alignItems: 'center', justifyContent: 'center', p: 2 }}>
     <Box sx={{ width: '100%', maxWidth: 440, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
-      <CoverArt url={lock.cover_url} sx={{ width: '100%', aspectRatio: '4 / 3', borderRadius: (t) => `${t.site.radius}px` }} />
+      <CoverArt url={lock.cover_url} alt={lock.gallery_name ? `Cover of ${lock.gallery_name}` : ''} sx={{ width: '100%', aspectRatio: '4 / 3', borderRadius: (t) => `${t.site.radius}px` }} />
       {form}
     </Box>
   </Box>

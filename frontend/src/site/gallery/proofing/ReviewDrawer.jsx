@@ -4,7 +4,7 @@ import {
   DialogActions, Alert, useMediaQuery,
 } from '@mui/material';
 import { Close, DeleteOutline, Send } from '@mui/icons-material';
-import { thumbUrl } from '../urls';
+import { photoAlt, thumbUrl } from '../urls';
 import { formatDateTime } from '../../../components/admin/common/format';
 
 // A note field that saves when focus leaves it, and only if it changed.
@@ -19,7 +19,7 @@ const BlurSaveField = ({ value, onSave, ...props }) => {
 
 const PickRow = ({ image, galleryId, favorite, proofing }) => (
   <Box sx={{ display: 'flex', gap: 1.5, py: 1.5, '&:not(:last-of-type)': { borderBottom: '1px solid', borderColor: 'divider' } }}>
-    <Box component="img" src={thumbUrl(galleryId, image.id, 'small')} alt="" loading="lazy"
+    <Box component="img" src={thumbUrl(galleryId, image.id, 'small')} alt={photoAlt(image)} loading="lazy"
       sx={{ width: 76, height: 76, objectFit: 'cover', flexShrink: 0, borderRadius: (t) => `${Math.min(t.site.radius, 10)}px` }} />
     <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 0.75 }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>

@@ -3,9 +3,18 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#0a0a0f" />
-    <meta name="description" content="Photo Gallery Web Application" />
+    <!--
+      In production nginx replaces the include below (SSI) with tags for the
+      requested page: title, description, Open Graph, icons and robots. The
+      block is the fallback, also used by the Vite dev server, which ignores
+      SSI comments. The site updates title and description as visitors navigate.
+    -->
+    <!--# block name="default_head" -->
     <title>Photo Gallery</title>
+    <meta name="description" content="Photo galleries" />
+    <meta name="theme-color" content="#0a0a0f" />
+    <!--# endblock -->
+    <!--# include virtual="/api/seo/head?path=$request_uri" stub="default_head" -->
   </head>
   <body>
     <div id="root"></div>

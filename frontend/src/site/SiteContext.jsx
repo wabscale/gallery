@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useState, useCallback } 
 import { ThemeProvider, CssBaseline } from '@mui/material';
 import { siteAPI, sitePrefix } from '../services/api';
 import { createSiteTheme } from './themes';
+import { applySiteIcons } from './meta/usePageMeta';
 
 const SiteContext = createContext(null);
 
@@ -41,20 +42,6 @@ export const useSite = () => {
   return context;
 };
 
-const setFavicon = (href) => {
-  let link = document.querySelector("link[rel~='icon']");
-  if (!href) {
-    link?.remove();
-    return;
-  }
-  if (!link) {
-    link = document.createElement('link');
-    link.rel = 'icon';
-    document.head.appendChild(link);
-  }
-  link.href = href;
-};
-
 // Loads the organization for the current host or /o/<slug> path and themes
 // everything below it. `status` is loading | ready | missing | inactive.
 export const SiteProvider = ({ children }) => {
@@ -72,8 +59,7 @@ export const SiteProvider = ({ children }) => {
 
   useEffect(() => {
     if (!site) return;
-    document.title = site.settings.site_title || site.name;
-    setFavicon(site.favicon_url);
+    applySiteIcons(site);
     const meta = document.querySelector("meta[name='theme-color']");
     if (meta) meta.content = createSiteTheme(site.theme).site.background;
   }, [site]);

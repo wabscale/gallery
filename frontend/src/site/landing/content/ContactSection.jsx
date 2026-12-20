@@ -1,7 +1,7 @@
-import { useState } from 'react';
-import { Box, Button, Link, Typography, useTheme } from '@mui/material';
+import { useNavigate } from 'react-router';
+import { Box, Link, useTheme } from '@mui/material';
 import { alpha } from '@mui/material/styles';
-import { CheckCircleRounded, MailOutlineRounded } from '@mui/icons-material';
+import { MailOutlineRounded } from '@mui/icons-material';
 import { useSite } from '../../SiteContext';
 import { socialLinks } from '../../layout/socialLinks';
 import Section, { SectionTitle } from '../Section';
@@ -17,15 +17,6 @@ const panelSx = (spec) => ({
   borderColor: spec.style === 'neon' ? alpha(spec.accent, 0.2) : 'divider',
   boxShadow: spec.style === 'atelier' ? printShadow(spec, 0.4) : 'none',
 });
-
-const Sent = ({ onReset }) => (
-  <Box role="status" sx={{ textAlign: 'center', py: 6 }}>
-    <CheckCircleRounded color="primary" sx={{ fontSize: 56, mb: 2 }} />
-    <Typography variant="h4" sx={{ fontSize: '1.8rem', mb: 1 }}>Message sent</Typography>
-    <Typography color="text.secondary" sx={{ mb: 3 }}>Thank you for reaching out. You will hear back soon.</Typography>
-    <Button onClick={onReset}>Send another message</Button>
-  </Box>
-);
 
 const Details = ({ site }) => {
   const links = socialLinks(site.settings.social);
@@ -53,9 +44,9 @@ const Details = ({ site }) => {
 
 const ContactSection = () => {
   const spec = useTheme().site;
-  const { site } = useSite();
+  const { site, link } = useSite();
+  const navigate = useNavigate();
   const contact = site.settings.contact;
-  const [sent, setSent] = useState(false);
 
   return (
     <Section id="contact">
@@ -65,8 +56,8 @@ const ContactSection = () => {
           <Reveal delay={100}><Details site={site} /></Reveal>
         </Box>
         <Reveal delay={150} sx={panelSx(spec)}>
-          {sent ? <Sent onReset={() => setSent(false)} />
-            : <ContactForm services={site.settings.services} askEventDate={contact.ask_event_date} onSent={() => setSent(true)} />}
+          <ContactForm services={site.settings.services} askEventDate={contact.ask_event_date}
+            onSent={({ name }) => navigate(link('/thank-you'), { state: { name } })} />
         </Reveal>
       </Box>
     </Section>

@@ -5,6 +5,8 @@ import SiteLayout from './layout/SiteLayout';
 import SiteStatusPage from './layout/SiteStatusPage';
 import Landing from './landing/Landing';
 import GalleryPage from './gallery/GalleryPage';
+import LegalPage from './legal/LegalPage';
+import ThankYouPage from './thanks/ThankYouPage';
 
 const SiteRoutes = () => {
   const { status } = useSite();
@@ -20,6 +22,9 @@ const SiteRoutes = () => {
     <Routes>
       <Route index element={<SiteLayout overHero><Landing /></SiteLayout>} />
       <Route path="gallery/:slug" element={<GalleryPage />} />
+      <Route path="privacy" element={<LegalPage docId="privacy" />} />
+      <Route path="terms" element={<LegalPage docId="terms" />} />
+      <Route path="thank-you" element={<ThankYouPage />} />
       <Route path="*" element={<SiteLayout><SiteStatusPage status="not-found" embedded /></SiteLayout>} />
     </Routes>
   );

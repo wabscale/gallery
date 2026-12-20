@@ -3,9 +3,10 @@ import { Box, Button, ButtonBase, IconButton, Typography, useTheme } from '@mui/
 import { alpha } from '@mui/material/styles';
 import {
   ChevronLeftRounded, ChevronRightRounded, PauseRounded, PlayArrowRounded, EastRounded, KeyboardArrowDownRounded,
+  ChatBubbleOutlineRounded,
 } from '@mui/icons-material';
 import { useSite } from '../../SiteContext';
-import { scrollToAnchor } from '../../layout/sections';
+import { enabledSections, scrollToAnchor } from '../../layout/sections';
 import { scrollToWork } from './bannerStyles';
 
 const headingSize = (spec) => (spec.style === 'cinema'
@@ -16,6 +17,42 @@ const ctaSx = (spec, onImage) => {
   if (spec.style === 'neon') return { boxShadow: `0 0 22px ${alpha(spec.accent, 0.45)}`, color: '#05050a' };
   if (!onImage) return {};
   return { color: '#fff', borderColor: 'rgba(255,255,255,0.6)', '@media (hover: hover)': { '&:hover': { borderColor: '#fff', bgcolor: 'rgba(255,255,255,0.1)' } } };
+};
+
+// Short label for the contact button: the section heading when it fits.
+export const contactLabel = (site) => {
+  const heading = site.settings.contact.heading?.trim();
+  return heading && heading.length <= 22 ? heading : 'Get in touch';
+};
+
+const secondarySx = (spec, onImage) => (onImage
+  ? { color: '#fff', borderColor: 'rgba(255,255,255,0.55)', backdropFilter: 'blur(6px)', bgcolor: 'rgba(0,0,0,0.12)',
+    '@media (hover: hover)': { '&:hover': { borderColor: '#fff', bgcolor: 'rgba(255,255,255,0.12)' } } }
+  : {});
+
+// Primary call to action (scroll to the work) and, when the contact section
+// is on, a direct way to get in touch, both visible without scrolling.
+const BannerActions = ({ banner, site, spec, onImage, contained, align }) => {
+  const hasContact = enabledSections(site).includes('contact');
+  if (!banner.cta_label && !hasContact) return null;
+  const lead = { size: 'large', sx: { px: 3.5, py: 1.4 } };
+  return (
+    <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, mt: { xs: 3.5, md: 4.5 }, justifyContent: align === 'center' ? 'center' : 'flex-start', animation: 'heroIn 1s 0.3s ease both' }}>
+      {banner.cta_label && (
+        <Button {...lead} variant={contained ? 'contained' : 'outlined'} endIcon={<KeyboardArrowDownRounded />}
+          onClick={() => scrollToWork(scrollToAnchor)} sx={{ ...lead.sx, ...ctaSx(spec, onImage) }}>
+          {banner.cta_label}
+        </Button>
+      )}
+      {hasContact && (
+        <Button {...lead} variant={banner.cta_label ? 'outlined' : (contained ? 'contained' : 'outlined')} startIcon={<ChatBubbleOutlineRounded />}
+          onClick={() => scrollToAnchor('contact')}
+          sx={{ ...lead.sx, ...(banner.cta_label ? secondarySx(spec, onImage) : ctaSx(spec, onImage)) }}>
+          {contactLabel(site)}
+        </Button>
+      )}
+    </Box>
+  );
 };
 
 // Logo, heading, subheading and call to action. `onImage` switches to white
@@ -31,7 +68,7 @@ export const BannerCopy = ({ banner, onImage = true, align = 'left', sx }) => {
     <Box sx={{ maxWidth: align === 'center' ? 900 : 820, textAlign: align, mx: align === 'center' ? 'auto' : 0, color: onImage ? '#fff' : 'text.primary',
       '@media (prefers-reduced-motion: reduce)': { '& *': { animation: 'none !important' } }, ...sx }}>
       {banner.show_logo && site.logo_url && (
-        <Box component="img" src={site.logo_url} alt="" sx={{ maxHeight: { xs: 56, md: 80 }, maxWidth: 260, mb: 3, display: 'inline-block',
+        <Box component="img" src={site.logo_url} alt={`${site.name} logo`} sx={{ maxHeight: { xs: 56, md: 80 }, maxWidth: 260, mb: 3, display: 'inline-block',
           filter: onImage ? 'drop-shadow(0 2px 14px rgba(0,0,0,0.45))' : 'none', animation: 'heroIn 1s ease both' }} />
       )}
       <Typography component="h1" sx={{
@@ -50,13 +87,7 @@ export const BannerCopy = ({ banner, onImage = true, align = 'left', sx }) => {
           {subheading}
         </Typography>
       )}
-      {banner.cta_label && (
-        <Button size="large" variant={contained ? 'contained' : 'outlined'} endIcon={<KeyboardArrowDownRounded />}
-          onClick={() => scrollToWork(scrollToAnchor)}
-          sx={{ mt: { xs: 3.5, md: 4.5 }, px: 3.5, py: 1.4, animation: 'heroIn 1s 0.3s ease both', ...ctaSx(spec, onImage) }}>
-          {banner.cta_label}
-        </Button>
-      )}
+      <BannerActions banner={banner} site={site} spec={spec} onImage={onImage} contained={contained} align={align} />
     </Box>
   );
 };

@@ -25,8 +25,8 @@ const useContactForm = (onSent) => {
     setError('');
     try {
       await siteAPI.sendInquiry(form);
+      onSent({ name: form.name });
       setForm(EMPTY);
-      onSent();
     } catch (err) {
       setError(err.response?.data?.error || 'Something went wrong. Please try again.');
     } finally {

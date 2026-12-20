@@ -43,8 +43,8 @@ const useMosaic = (count, intervalSeconds, reduced) => {
 
 const Tile = ({ area, current, previous }) => (
   <Box sx={{ gridArea: area, position: 'relative', overflow: 'hidden', bgcolor: '#111' }}>
-    {previous && <Box component="img" src={previous.image_url} alt="" sx={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />}
-    <Box key={current.gallery_id} component="img" src={current.image_url} alt="" decoding="async"
+    {previous && <Box component="img" src={previous.image_url} alt="" aria-hidden sx={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />}
+    <Box key={current.gallery_id} component="img" src={current.image_url} alt={`From the gallery ${current.name}`} decoding="async"
       sx={{
         position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover',
         animation: 'mosaicIn 1.3s ease both, mosaicDrift 18s ease-in-out infinite alternate',

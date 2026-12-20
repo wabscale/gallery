@@ -175,6 +175,7 @@ export const orgAPI = {
   deleteAsset: (kind) => api.delete(`/admin/org/assets/${kind}`),
   analytics: (days = 30) => api.get('/admin/analytics', { params: { days, tz: tz() } }),
   auditLogs: (page = 1) => api.get('/admin/audit-logs', { params: { page } }),
+  legalTemplates: () => api.get('/admin/legal-templates'),
 };
 
 export const membersAPI = {

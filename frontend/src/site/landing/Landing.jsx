@@ -9,6 +9,8 @@ import AboutSection from './content/AboutSection';
 import ServicesSection from './content/ServicesSection';
 import TestimonialsSection from './content/TestimonialsSection';
 import ContactSection from './content/ContactSection';
+import StickyContactBar from './StickyContactBar';
+import { usePageMeta } from '../meta/usePageMeta';
 
 const usePublicGalleries = () => {
   const [galleries, setGalleries] = useState([]);
@@ -56,12 +58,14 @@ const Landing = () => {
   const { site } = useSite();
   const data = usePublicGalleries();
   useTrackLanding();
+  usePageMeta(site, { description: site.settings.banner.subheading || undefined });
   const banner = site.settings.banner;
 
   return (
     <>
       {banner.enabled && <Banner banner={banner} slides={site.banner_slides} />}
       {enabledSections(site).map((id) => renderSection(id, data))}
+      <StickyContactBar />
     </>
   );
 };

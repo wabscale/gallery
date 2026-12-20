@@ -34,7 +34,7 @@ const FeaturedCard = ({ gallery, large, spec }) => {
         '&:focus-visible': { outline: `2px solid ${spec.accent}`, outlineOffset: 4 },
         '& img': { transition: 'transform 1.2s cubic-bezier(.2,.7,.2,1)' },
         '@media (hover: hover)': { '&:hover img': { transform: 'scale(1.05)' }, '&:hover .featured-arrow': { transform: 'translateX(6px)' } } }}>
-      {src && <Box component="img" src={src} alt="" loading="lazy" sx={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />}
+      {src && <Box component="img" src={src} alt={`Cover of ${gallery.name}`} loading="lazy" sx={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />}
       <Box sx={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, transparent 40%, rgba(0,0,0,0.78))' }} />
       <Box sx={{ position: 'absolute', left: 0, right: 0, bottom: 0, p: { xs: 2.5, md: large ? 4 : 3 } }}>
         {gallery.category && <Typography sx={{ fontSize: '0.7rem', letterSpacing: '0.2em', textTransform: 'uppercase', opacity: 0.8, mb: 1 }}>{gallery.category}</Typography>}

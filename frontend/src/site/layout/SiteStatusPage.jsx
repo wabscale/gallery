@@ -3,6 +3,7 @@ import { alpha } from '@mui/material/styles';
 import { ArrowBackRounded } from '@mui/icons-material';
 import { Link as RouterLink } from 'react-router';
 import { useSite } from '../SiteContext';
+import { usePageMeta } from '../meta/usePageMeta';
 
 const COPY = {
   missing: {
@@ -27,8 +28,9 @@ const COPY = {
 const SiteStatusPage = ({ status, embedded = false }) => {
   const theme = useTheme();
   const spec = theme.site;
-  const { link } = useSite();
+  const { link, site } = useSite();
   const copy = COPY[status] || COPY['not-found'];
+  usePageMeta(site, { title: status === 'inactive' ? undefined : copy.title, description: copy.body });
 
   return (
     <Box sx={{

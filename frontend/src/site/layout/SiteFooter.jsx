@@ -1,3 +1,4 @@
+import { Link as RouterLink } from 'react-router';
 import { Box, ButtonBase, IconButton, Link, Typography, useTheme } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import { MailOutline } from '@mui/icons-material';
@@ -32,10 +33,27 @@ const SocialRow = ({ socials, spec }) => (
   </Box>
 );
 
+const LEGAL_LINKS = [{ id: 'privacy', label: 'Privacy' }, { id: 'terms', label: 'Terms' }];
+
+const LegalLinks = ({ site, link }) => {
+  const items = LEGAL_LINKS.filter((item) => site.legal?.[item.id]?.enabled);
+  if (!items.length) return null;
+  return (
+    <Box component="nav" aria-label="Legal" sx={{ display: 'flex', gap: 2.5 }}>
+      {items.map((item) => (
+        <Link key={item.id} component={RouterLink} to={link(`/${item.id}`)} underline="hover" color="text.secondary"
+          sx={{ fontSize: '0.75rem', '@media (hover: hover)': { '&:hover': { color: 'text.primary' } } }}>
+          {item.label}
+        </Link>
+      ))}
+    </Box>
+  );
+};
+
 const SiteFooter = () => {
   const theme = useTheme();
   const spec = theme.site;
-  const { site } = useSite();
+  const { site, link } = useSite();
   const { goToSection } = useSiteNav();
   const socials = socialLinks(site.settings.social);
   const year = new Date().getFullYear();
@@ -67,9 +85,13 @@ const SiteFooter = () => {
         </Box>
       </Box>
       <Box sx={{ borderTop: '1px solid', borderColor: 'divider' }}>
-        <Box sx={{ maxWidth: 1440, mx: 'auto', px: { xs: 2.5, md: 5 }, py: 2.5, display: 'flex', flexWrap: 'wrap', gap: 1, justifyContent: 'space-between' }}>
+        <Box sx={{ maxWidth: 1440, mx: 'auto', px: { xs: 2.5, md: 5 }, py: 2.5, display: 'flex', flexWrap: 'wrap', columnGap: 3, rowGap: 1.25,
+          justifyContent: 'space-between', alignItems: 'center' }}>
           <Typography variant="caption" color="text.secondary">&copy; {year} {site.name}. All rights reserved.</Typography>
-          {footerText && <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: 'pre-line' }}>{footerText}</Typography>}
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 3, rowGap: 1 }}>
+            {footerText && <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: 'pre-line' }}>{footerText}</Typography>}
+            <LegalLinks site={site} link={link} />
+          </Box>
         </Box>
       </Box>
     </Box>

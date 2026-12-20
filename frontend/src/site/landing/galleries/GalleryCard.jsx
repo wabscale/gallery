@@ -28,7 +28,7 @@ const CardMedia = ({ gallery, preview, aspect, radius = 0, zoom = true }) => {
       {animating ? (
         <AnimatedStack images={preview.images} galleryId={gallery.id} index={preview.index} animation={preview.animation} glitch={preview.glitch} />
       ) : still ? (
-        <Box component="img" src={still} alt="" loading="lazy" decoding="async" sx={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+        <Box component="img" src={still} alt={`Cover of ${gallery.name}`} loading="lazy" decoding="async" sx={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
       ) : (
         <Box sx={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'text.disabled' }}>
           <PhotoLibraryOutlined sx={{ fontSize: 44 }} />

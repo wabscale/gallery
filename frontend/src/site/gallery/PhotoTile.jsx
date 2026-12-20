@@ -3,17 +3,18 @@ import { Box, ButtonBase } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import { useLazyLoad } from '../../hooks/useLazyLoad';
 import { useIsTouch } from '../../hooks/useIsMobile';
-import { thumbUrl } from './urls';
+import { photoAlt, thumbUrl } from './urls';
 import HeartButton from './proofing/HeartButton';
 
 // One photo in any layout. The box reserves its aspect ratio (or explicit
 // width/height for justified rows) so nothing shifts while images stream in.
-const PhotoTile = memo(({ image, galleryId, aspect, size = 'medium', onOpen, heart, frame, sx, imgSx }) => {
+const PhotoTile = memo(({ image, galleryId, aspect, size = 'medium', onOpen, heart, frame, alt, sx, imgSx }) => {
   const ref = useRef(null);
   const visible = useLazyLoad(ref);
   const [loaded, setLoaded] = useState(false);
   const isTouch = useIsTouch();
   const showHeart = heart?.enabled && (isTouch || heart.active);
+  const label = alt || photoAlt(image);
 
   return (
     <Box
@@ -25,13 +26,13 @@ const PhotoTile = memo(({ image, galleryId, aspect, size = 'medium', onOpen, hea
         ...sx,
       }}
     >
-      <ButtonBase onClick={onOpen} aria-label={`Open ${image.original_filename}`} focusRipple
+      <ButtonBase onClick={onOpen} aria-label={`Open ${label}`} focusRipple
         sx={{ position: 'absolute', inset: 0, display: 'block', '&.Mui-focusVisible': { outline: '3px solid', outlineColor: 'primary.main', outlineOffset: -3 } }}>
         {visible && (
           <Box
             component="img"
             src={thumbUrl(galleryId, image.id, size)}
-            alt={image.original_filename}
+            alt={label}
             draggable={false}
             onLoad={() => setLoaded(true)}
             sx={{

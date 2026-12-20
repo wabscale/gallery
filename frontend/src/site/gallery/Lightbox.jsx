@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { Dialog, IconButton, Box, CircularProgress, Typography, TextField, Button, Tooltip } from '@mui/material';
 import { Close, ArrowBackIosNew, ArrowForwardIos, Download, EditNote } from '@mui/icons-material';
 import { useIsMobile } from '../../hooks/useIsMobile';
-import { thumbUrl, fullUrl } from './urls';
+import { thumbUrl, fullUrl, photoAlt } from './urls';
 import HeartButton from './proofing/HeartButton';
 
 const SWIPE_THRESHOLD = 50;
@@ -135,7 +135,7 @@ const Lightbox = ({ gallery, images, index, onIndex, onClose, proofing }) => {
           {!isMobile && onPrevious && <NavButton side="left" onClick={onPrevious} />}
           {!isMobile && onNext && <NavButton side="right" onClick={onNext} />}
           {!loaded && <CircularProgress size={28} sx={{ color: 'rgba(255,255,255,0.6)', position: 'absolute' }} />}
-          <Box component="img" key={image.id} src={imageSrc(gallery, image)} alt={image.original_filename} onLoad={() => setLoaded(true)} draggable={false}
+          <Box component="img" key={image.id} src={imageSrc(gallery, image)} alt={photoAlt(image, gallery.name)} onLoad={() => setLoaded(true)} draggable={false}
             sx={{ maxWidth: { xs: '100%', sm: 'calc(100% - 160px)' }, maxHeight: { xs: '100%', sm: 'calc(100% - 140px)' }, objectFit: 'contain', userSelect: 'none',
               opacity: loaded ? 1 : 0, transform: loaded ? 'scale(1)' : 'scale(0.985)', transition: 'opacity 0.35s ease, transform 0.35s ease' }} />
           <NoteBar image={image} proofing={proofing} />

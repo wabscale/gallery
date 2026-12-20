@@ -2,9 +2,11 @@ import { useState, useMemo, useCallback } from 'react';
 import { useParams } from 'react-router';
 import { Container, Snackbar, Alert } from '@mui/material';
 import { useSite, SiteThemeScope } from '../SiteContext';
+import { usePageMeta } from '../meta/usePageMeta';
 import SiteLayout from '../layout/SiteLayout';
 import { useGalleryLoader } from './useGalleryLoader';
 import { useZipDownload } from './useZipDownload';
+import { photoAlt } from './urls';
 import { useProofing } from './proofing/useProofing';
 import { GallerySkeleton, GalleryError, EmptyGallery } from './GalleryStates';
 import GalleryHeader from './GalleryHeader';
@@ -42,13 +44,14 @@ const GalleryView = ({ gallery, slug }) => {
 
   const tileProps = useCallback((image, index) => ({
     onOpen: () => setOpenIndex(index),
+    alt: photoAlt(image, gallery.name),
     heart: proofing.enabled && proofing.ready ? {
       enabled: true,
       active: Boolean(proofing.favorites[image.id]),
       disabled: proofing.submitted,
       onToggle: () => proofing.toggle(image.id),
     } : null,
-  }), [proofing]);
+  }), [proofing, gallery.name]);
 
   return (
     <Container maxWidth="xl" sx={{ py: { xs: 3, sm: 6 }, pb: proofing.selection ? 14 : { xs: 6, sm: 10 } }}>
@@ -81,6 +84,11 @@ const GalleryPage = () => {
   const { site } = useSite();
   const { state, reload } = useGalleryLoader(slug);
   const themeId = state.gallery?.theme || state.lock?.theme || site.theme;
+  const name = state.gallery?.name || state.lock?.gallery_name;
+  usePageMeta(site, {
+    title: name || (state.status === 'error' ? 'Page not found' : undefined),
+    description: state.gallery?.description || (name ? `Photos by ${site.name}: ${name}` : undefined),
+  });
 
   return (
     <SiteThemeScope themeId={themeId}>

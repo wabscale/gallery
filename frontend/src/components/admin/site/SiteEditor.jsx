@@ -1,6 +1,6 @@
 import { useSearchParams } from 'react-router';
 import { Container, Alert, Box, Button, Tabs, Tab, Skeleton } from '@mui/material';
-import { Badge as BadgeIcon, Palette, ViewQuilt, AutoStories, OpenInNew } from '@mui/icons-material';
+import { Badge as BadgeIcon, Palette, ViewQuilt, AutoStories, OpenInNew, Gavel } from '@mui/icons-material';
 import { PageHeader } from '../common/DataList';
 import { SaveStatus } from '../details/DetailsHeader';
 import { absoluteUrl } from '../../../services/api';
@@ -10,12 +10,14 @@ import BrandTab from './BrandTab';
 import ThemeTab from './ThemeTab';
 import LandingTab from './LandingTab';
 import PortfolioTab from './PortfolioTab';
+import LegalTab from './LegalTab';
 
 const TABS = [
   { value: 'brand', label: 'Brand', icon: <BadgeIcon />, Panel: BrandTab },
   { value: 'theme', label: 'Theme', icon: <Palette />, Panel: ThemeTab },
   { value: 'landing', label: 'Landing page', icon: <ViewQuilt />, Panel: LandingTab },
   { value: 'portfolio', label: 'Portfolio', icon: <AutoStories />, Panel: PortfolioTab },
+  { value: 'legal', label: 'Legal', icon: <Gavel />, Panel: LegalTab },
 ];
 
 const tabSx = {
@@ -39,7 +41,7 @@ const LoadingState = () => (
 );
 
 // Everything about the organization's public site: identity, look,
-// landing page composition and portfolio content. Edits autosave.
+// landing page composition, portfolio content and legal pages. Edits autosave.
 const SiteEditor = () => {
   const editor = useSiteEditor();
   const { org, error, setError, saveState } = editor;

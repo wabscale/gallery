@@ -32,17 +32,17 @@ const useActivationKeys = (index) => {
 const SlideStack = ({ slides, index, nextIndex, visited, kenBurns, interval, reduced }) => {
   const keys = useActivationKeys(index);
   return (
-  <Box aria-hidden sx={{ position: 'absolute', inset: 0, overflow: 'hidden', bgcolor: '#000' }}>
+  <Box sx={{ position: 'absolute', inset: 0, overflow: 'hidden', bgcolor: '#000' }}>
     {slides.map((slide, i) => {
       if (!visited.has(i) && i !== nextIndex) return null;
       const active = i === index;
       return (
-        <Box key={slide.gallery_id} sx={{ position: 'absolute', inset: 0, opacity: active ? 1 : 0, transition: reduced ? 'none' : 'opacity 1.4s ease' }}>
+        <Box key={slide.gallery_id} aria-hidden={!active} sx={{ position: 'absolute', inset: 0, opacity: active ? 1 : 0, transition: reduced ? 'none' : 'opacity 1.4s ease' }}>
           <Box
             key={`${i}-${keys[i] || 0}`}
             component="img"
             src={slide.image_url}
-            alt=""
+            alt={active ? `From the gallery ${slide.name}` : ''}
             decoding="async"
             sx={{
               width: '100%', height: '100%', objectFit: 'cover', display: 'block',

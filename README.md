@@ -17,6 +17,9 @@ A modern photo gallery web application with Flask backend, React frontend, and D
 - Super admin platform for creating, monitoring and managing organizations
 - Two-factor authentication for every admin, resettable by super admins
 - Themed email notifications sent through a connected Gmail account
+- Organization-wide Google Drive sync: every subfolder of a watched folder becomes a private gallery
+- Per-organization privacy policy and terms pages (sample templates or custom text) and a contact thank-you page
+- Search and sharing ready: per-page titles, descriptions and Open Graph tags, robots.txt, sitemap.xml and a full icon set
 - Background worker for image processing, ZIP archives and email, with live activity views
 - Responsive Material UI design
 - Production-ready deployment with Traefik and Let's Encrypt
@@ -371,6 +374,24 @@ only what is new.
 - Imports respect the organization's storage quota.
 - `drive.readonly` is a restricted Google scope. It works for internal apps and for the accounts you
   approve; a public, verified app would need Google's security assessment.
+
+### Organization Drive sync
+
+**Drive sync** in the admin sidebar watches one Google Drive folder for the whole organization. Each
+subfolder becomes a private gallery named after it, and new photos dropped into those subfolders are
+imported on the next check (every 15 minutes by default, configurable up to daily, or **Sync now**). The
+first import shows a live pipeline: folders scanned, galleries created, and per-gallery import progress.
+
+- New galleries start with the organization's **gallery defaults** (visibility, password, downloads,
+  email gate, watermark, proofing, an automatic client link, sort, layout, theme and category) and credit
+  the organization's **photographer Instagram** (also editable under Site & branding > Brand).
+- Deleting a synced gallery marks its folder **do not import**, so it never comes back; the Drive sync
+  page lists these folders with an **Import again** button. Photos deleted from a synced gallery are not
+  re-imported either.
+- Renaming a Drive folder renames its gallery, unless the gallery was renamed in the app.
+- Empty subfolders wait until they have photos; photos directly in the watched folder are not imported.
+- Disconnecting keeps every gallery and every do-not-import mark.
+- The worker checks quietly every few minutes and only records a sync in Activity when something changed.
 
 ## Background worker
 

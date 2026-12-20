@@ -9,6 +9,9 @@ returned by `resolve_settings`.
 """
 import copy
 import re
+from datetime import date
+
+from app.services.legal_templates import DOCS as LEGAL_DOCS, DEFAULT_TEMPLATE as LEGAL_DEFAULTS, template_choices
 
 THEMES = ('neon', 'editorial', 'minimal', 'cinema', 'atelier', 'noir', 'midnight', 'ember')
 ASPECT_RATIOS = ('1x1', '4x5', '5x4', '9x16', '16x9')
@@ -55,7 +58,12 @@ DEFAULT_SETTINGS = {
     },
     'social': {key: '' for key in SOCIAL_KEYS},
     'emails': {'contact_auto_reply': True, 'proofing_receipt': True},
+    # Privacy policy and terms pages: a sample template or custom text.
+    # `updated` is the date the published content last changed.
+    'legal': {doc: {'enabled': True, 'template': LEGAL_DEFAULTS[doc], 'custom_body': '', 'updated': ''}
+              for doc in LEGAL_DOCS},
 }
+MAX_LEGAL_BODY = 30000
 
 
 def _text(value, limit):
@@ -137,6 +145,23 @@ def _clean_section_dict(raw, base, text_limits):
     return cleaned
 
 
+def _clean_legal(raw, base):
+    raw = raw if isinstance(raw, dict) else {}
+    legal = {}
+    for doc in LEGAL_DOCS:
+        before = base[doc]
+        item = raw.get(doc) if isinstance(raw.get(doc), dict) else {}
+        cleaned = {
+            'enabled': _bool(item.get('enabled'), before['enabled']),
+            'template': _choice(item.get('template'), template_choices(doc), before['template']),
+            'custom_body': str(item.get('custom_body', before['custom_body']) or '').strip()[:MAX_LEGAL_BODY],
+        }
+        changed = any(cleaned[key] != before[key] for key in cleaned)
+        cleaned['updated'] = date.today().isoformat() if changed else before['updated']
+        legal[doc] = cleaned
+    return legal
+
+
 def clean_settings(raw, current=None):
     """Merge a (possibly partial) settings payload onto the current settings."""
     base = resolve_settings(current)
@@ -158,6 +183,7 @@ def clean_settings(raw, current=None):
         'social': {key: _text((raw.get('social') or {}).get(key, base['social'][key]), 200)
                    for key in SOCIAL_KEYS},
         'emails': _clean_section_dict(raw.get('emails', base['emails']), base['emails'], {}),
+        'legal': _clean_legal(raw.get('legal', base['legal']), base['legal']),
     }
 
 

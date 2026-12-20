@@ -3,6 +3,7 @@ import os
 from datetime import datetime
 from PIL import Image as PILImage
 
+from app.services.site_icons import SOURCE_NAME, clear_icons, save_favicon_source
 from app.services.tenancy import org_asset_dir, org_asset_path
 
 RASTER_EXTENSIONS = ('png', 'jpg', 'jpeg', 'webp')
@@ -39,8 +40,11 @@ def _save_favicon(file, ext, directory):
     path = os.path.join(directory, 'favicon.ico')
     if ext == 'ico':
         file.save(path)
+        save_favicon_source(PILImage.open(path), directory)
     else:
-        PILImage.open(file.stream).convert('RGBA').save(path, format='ICO', sizes=FAVICON_SIZES)
+        image = PILImage.open(file.stream)
+        image.convert('RGBA').save(path, format='ICO', sizes=FAVICON_SIZES)
+        save_favicon_source(image, directory)
     return 'favicon.ico'
 
 
@@ -73,5 +77,12 @@ def remove_asset(org, kind):
     path = org_asset_path(org, kind)
     if path and os.path.exists(path):
         os.remove(path)
+    if kind == 'favicon':
+        source = os.path.join(org_asset_dir(org.id), SOURCE_NAME)
+        if os.path.exists(source):
+            os.remove(source)
+    # Home screen icons are rendered from the favicon or the logo.
+    if kind in ('favicon', 'logo'):
+        clear_icons(org.id)
     setattr(org, f'{kind}_filename', None)
     org.updated_at = datetime.utcnow()

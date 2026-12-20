@@ -4,6 +4,8 @@ from flask import Blueprint, request, jsonify, send_file, abort
 from flask_login import current_user
 from app.models import db, Gallery, Inquiry, Organization
 from app.services import notifications
+from app.services.site_icons import ICON_SIZES, icon_path, icon_urls
+from app.services.site_meta import legal_payload, manifest_url
 from app.services.analytics import record_view, external_referrer
 from app.services.org_settings import resolve_settings
 from app.services.tenancy import (
@@ -63,12 +65,15 @@ def site_payload(org):
         'accent_color': org.accent_color,
         'logo_url': asset_url(org, 'logo'),
         'favicon_url': asset_url(org, 'favicon'),
+        'icons': icon_urls(org),
+        'manifest_url': manifest_url(org),
         'portrait_url': asset_url(org, 'portrait'),
         'contact_email': org.contact_email if contact['show_email'] else None,
         'site_url': public_site_url(org),
         'settings': settings,
         'categories': _categories(org),
         'banner_slides': banner_slides(org, settings['banner']) if settings['banner']['enabled'] else [],
+        'legal': legal_payload(org, settings),
     }
 
 
@@ -159,6 +164,20 @@ def serve_org_asset(org_id, kind):
     return _send_asset(db.session.get(Organization, org_id), kind)
 
 
+@bp.route('/org-assets/<int:org_id>/icons/<int:size>.png', methods=['GET'])
+def serve_org_icon(org_id, size):
+    org = db.session.get(Organization, org_id)
+    if org is None or size not in ICON_SIZES:
+        abort(404)
+    return send_file(icon_path(org, size), mimetype='image/png', max_age=86400)
+
+
 @bp.route('/favicon.ico', methods=['GET'])
 def serve_favicon():
-    return _send_asset(public_org(), 'favicon')
+    org = public_org()
+    if org is None:
+        abort(404)
+    if org.favicon_filename:
+        return _send_asset(org, 'favicon')
+    # Sites without an uploaded favicon still get their generated icon.
+    return send_file(icon_path(org, 32), mimetype='image/png', max_age=86400)

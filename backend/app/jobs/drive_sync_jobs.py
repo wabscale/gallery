@@ -252,8 +252,7 @@ def sync_drive_source(run, org_id, actor_id, initial):
     if source is None:
         report(run, 100, 'The Drive folder was disconnected before the sync started')
         return
-    source.current_run_id = run.id
-    db.session.commit()
+    # start_sync records this run on the source; writing it here too raced with that request.
     pipe = Pipeline(run, initial, source.folder_name)
     try:
         plans = _scan(pipe, source)

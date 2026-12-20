@@ -9,6 +9,11 @@ class Config:
     SQLALCHEMY_ENGINE_OPTIONS = {
         'pool_pre_ping': True,
         'pool_recycle': 300,
+        # MariaDB 11.6+ defaults to innodb_snapshot_isolation, which aborts a
+        # REPEATABLE READ transaction (error 1020) when it updates a row another
+        # connection changed since it read it, e.g. a job and a request saving
+        # the same record. READ COMMITTED always works on the latest row.
+        'isolation_level': 'READ COMMITTED',
     }
 
     REDIS_URL = os.environ.get('REDIS_URL')

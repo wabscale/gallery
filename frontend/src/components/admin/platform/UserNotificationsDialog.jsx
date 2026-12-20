@@ -20,20 +20,24 @@ const Editor = ({ user, initial }) => {
 
 // Super admin: choose which notification emails another account receives.
 // Changes save as each switch is flipped.
-const UserNotificationsDialog = ({ user, onClose }) => {
+const UserNotificationsDialog = ({ user: selected, onClose }) => {
   const [initial, setInitial] = useState(null);
   const [error, setError] = useState('');
+  // The dialog stays mounted while it animates closed after `selected` is
+  // cleared, so keep showing the last user until then.
+  const [user, setUser] = useState(selected);
   useEffect(() => {
-    if (!user) return;
+    if (!selected) return;
+    setUser(selected);
     setInitial(null);
     setError('');
-    platformAPI.userNotifications(user.id)
+    platformAPI.userNotifications(selected.id)
       .then((r) => setInitial(r.data.notifications))
       .catch((err) => setError(err.response?.data?.error || 'Could not load notification settings'));
-  }, [user]);
+  }, [selected]);
 
   return (
-    <Dialog open={!!user} onClose={onClose} maxWidth="sm" fullWidth>
+    <Dialog open={!!selected} onClose={onClose} maxWidth="sm" fullWidth>
       <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <NotificationsActive color="primary" />
         <Box sx={{ minWidth: 0 }}>
@@ -43,7 +47,7 @@ const UserNotificationsDialog = ({ user, onClose }) => {
       </DialogTitle>
       <DialogContent sx={{ px: 0, pb: 0 }} dividers>
         {error && <Alert severity="error" sx={{ m: 2 }}>{error}</Alert>}
-        {!error && (initial ? <Editor user={user} initial={initial} /> : <Loading />)}
+        {!error && (initial && user ? <Editor user={user} initial={initial} /> : <Loading />)}
       </DialogContent>
       <DialogActions>
         <Typography variant="caption" color="text.secondary" sx={{ flex: 1, pl: 1 }}>Changes save automatically</Typography>

@@ -3,7 +3,7 @@ import { serverTime } from '../../common/format';
 export const ACTIVE_STATUSES = ['queued', 'running', 'retrying'];
 export const isRunActive = (run) => !!run && ACTIVE_STATUSES.includes(run.status);
 
-const INTERVAL_LABELS = { 15: 'Every 15 minutes', 30: 'Every 30 minutes', 60: 'Every hour', 360: 'Every 6 hours', 1440: 'Once a day' };
+const INTERVAL_LABELS = { 2: 'Every 2 minutes', 3: 'Every 3 minutes', 5: 'Every 5 minutes', 15: 'Every 15 minutes', 30: 'Every 30 minutes', 60: 'Every hour', 360: 'Every 6 hours', 1440: 'Once a day' };
 export const intervalLabel = (minutes) => INTERVAL_LABELS[minutes] || `Every ${minutes} minutes`;
 
 // Theme ids from backend/app/services/org_settings.py THEMES.

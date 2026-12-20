@@ -379,7 +379,7 @@ only what is new.
 
 **Drive sync** in the admin sidebar watches one Google Drive folder for the whole organization. Each
 subfolder becomes a private gallery named after it, and new photos dropped into those subfolders are
-imported on the next check (every 15 minutes by default, configurable up to daily, or **Sync now**). The
+imported on the next check (every 15 minutes by default, configurable from every 2 minutes to daily, or **Sync now**). The
 first import shows a live pipeline: folders scanned, galleries created, and per-gallery import progress.
 
 - New galleries start with the organization's **gallery defaults** (visibility, password, downloads,
@@ -391,7 +391,7 @@ first import shows a live pipeline: folders scanned, galleries created, and per-
 - Renaming a Drive folder renames its gallery, unless the gallery was renamed in the app.
 - Empty subfolders wait until they have photos; photos directly in the watched folder are not imported.
 - Disconnecting keeps every gallery and every do-not-import mark.
-- The worker checks quietly every few minutes and only records a sync in Activity when something changed.
+- The worker checks due folders quietly every minute and only records a sync in Activity when something changed.
 
 ## Background worker
 

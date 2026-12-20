@@ -379,7 +379,7 @@ class DriveSyncSource(db.Model):
     """An organization's watched Google Drive folder: each subfolder becomes a private gallery."""
     __tablename__ = 'drive_sync_sources'
 
-    INTERVALS = (15, 30, 60, 360, 1440)
+    INTERVALS = (2, 3, 5, 15, 30, 60, 360, 1440)
 
     id = db.Column(db.Integer, primary_key=True)
     organization_id = db.Column(db.Integer, db.ForeignKey('organizations.id'), nullable=False, unique=True)

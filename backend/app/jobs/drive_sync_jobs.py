@@ -19,7 +19,8 @@ from app.services.image_store import ImageRejected, quota_left
 from app.services.tasks import in_worker_context, report, schedule_untracked, pending_job_ids, tracked
 from app.jobs.import_jobs import finish_gallery, import_one
 
-TICK_SECONDS = 5 * 60
+# Every minute so short intervals are honored; only due folders are checked.
+TICK_SECONDS = 60
 STARTUP_DELAY_SECONDS = 30
 TICK_JOB_PREFIX = 'drive-sync-tick'
 # Overall progress bands per stage; photos fill the space between.

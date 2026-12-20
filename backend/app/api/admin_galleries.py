@@ -6,11 +6,12 @@ from flask import Blueprint, request, jsonify
 from flask_login import current_user
 from sqlalchemy.orm import joinedload
 from app import bcrypt, cache
-from app.models import db, Gallery, GalleryCredit, GalleryAccessLog, JobRun, Organization, PageView, ProofingSelection
+from app.models import db, Gallery, GalleryAccessLog, JobRun, Organization, PageView, ProofingSelection
 from app.services.gallery_access import (
     apply_image_sort, serialize_credits, set_credits, gallery_dir, share_url, public_url,
+    default_credits, free_slug, slug_taken,
 )
-from app.services import google_drive
+from app.services import drive_sync, google_drive
 from app.services.audit_logger import log_action
 from app.services.tasks import enqueue
 from app.jobs.import_jobs import import_drive_folder
@@ -33,7 +34,8 @@ PLAIN_FIELDS = (
 WATERMARK_FIELDS = {f for f in PLAIN_FIELDS if f.startswith('watermark_')} | {'watermark_text'}
 
 
-def _summary(g):
+def _summary(g, synced_ids=None):
+    synced = synced_ids if synced_ids is not None else drive_sync.synced_gallery_ids(g.organization_id)
     return {
         'id': g.id,
         'name': g.name,
@@ -51,6 +53,7 @@ def _summary(g):
         'image_count': g.image_count,
         'owner_id': g.owner_id,
         'public_url': public_url(g),
+        'drive_synced': g.id in synced,
         'created_at': to_utc_iso(g.created_at),
         'updated_at': to_utc_iso(g.updated_at),
     }
@@ -85,15 +88,10 @@ def _detail(gallery):
 @bp.route('', methods=['GET'])
 @admin_required
 def list_galleries():
-    galleries = Gallery.query.filter_by(organization_id=admin_org().id).order_by(Gallery.created_at.desc()).all()
-    return jsonify([_summary(g) for g in galleries]), 200
-
-
-def _slug_taken(org_id, slug, exclude_id=None):
-    query = Gallery.query.filter(Gallery.organization_id == org_id, Gallery.slug == slug)
-    if exclude_id:
-        query = query.filter(Gallery.id != exclude_id)
-    return query.first() is not None
+    org = admin_org()
+    galleries = Gallery.query.filter_by(organization_id=org.id).order_by(Gallery.created_at.desc()).all()
+    synced = drive_sync.synced_gallery_ids(org.id)
+    return jsonify([_summary(g, synced) for g in galleries]), 200
 
 
 @bp.route('', methods=['POST'])
@@ -109,14 +107,14 @@ def create_gallery():
     slug = slugify(name)
     if not slug:
         return jsonify({'error': 'Name must contain letters or numbers'}), 400
-    if _slug_taken(org.id, slug):
+    if slug_taken(org.id, slug):
         return jsonify({'error': 'Gallery with this name already exists'}), 409
 
     gallery = Gallery(name=name, slug=slug, organization_id=org.id, owner_id=current_user.id,
                       description=data.get('description'))
     _apply_fields(gallery, {k: v for k, v in data.items() if k not in ('name', 'slug', 'description')})
     if 'credits' not in data:
-        set_credits(gallery, [{'role': GalleryCredit.DEFAULT_ROLE}])
+        set_credits(gallery, default_credits(org))
 
     db.session.add(gallery)
     db.session.commit()
@@ -168,7 +166,7 @@ def _apply_identity(gallery, data):
         if not new_slug:
             return jsonify({'error': 'Slug cannot be empty'}), 400
         gallery.slug = new_slug
-    if _slug_taken(gallery.organization_id, gallery.slug, gallery.id):
+    if slug_taken(gallery.organization_id, gallery.slug, gallery.id):
         return jsonify({'error': 'A gallery with this slug already exists'}), 409
     return None
 
@@ -208,20 +206,15 @@ def update_gallery(id):
 @audit_log('delete', 'gallery')
 def delete_gallery(id):
     gallery = org_gallery_or_404(id)
+    # A gallery synced from the organization's Drive folder is not re-imported.
+    was_synced = drive_sync.forget_gallery(gallery, current_user.id)
     path = gallery_dir(gallery.id)
     if os.path.exists(path):
         shutil.rmtree(path)
     db.session.delete(gallery)
     db.session.commit()
     cache.clear()
-    return jsonify({'message': 'Gallery deleted successfully'}), 200
-
-
-def _free_slug(org_id, slug):
-    candidate, n = slug, 2
-    while _slug_taken(org_id, candidate):
-        candidate, n = f'{slug}-{n}', n + 1
-    return candidate
+    return jsonify({'message': 'Gallery deleted successfully', 'drive_ignored': was_synced}), 200
 
 
 def _move_related(gallery, target):
@@ -250,7 +243,8 @@ def move_gallery(id):
         return jsonify({'error': 'You need admin access to both organizations to move a gallery'}), 403
 
     _move_related(gallery, target)
-    gallery.slug = _free_slug(target.id, gallery.slug)
+    drive_sync.forget_gallery(gallery, current_user.id)
+    gallery.slug = free_slug(target.id, gallery.slug)
     gallery.organization_id = target.id
     db.session.commit()
     log_action(admin_id=current_user.id, action='move_in', resource_type='gallery', resource_id=gallery.id,
@@ -303,9 +297,9 @@ def create_from_drive():
         return jsonify({'error': 'That folder has no photos (JPEG, PNG, GIF or WebP)'}), 400
     org = admin_org()
     name = (data.get('name') or folder['name']).strip()[:200]
-    gallery = Gallery(name=name, slug=_free_slug(org.id, slugify(name) or 'gallery'), organization_id=org.id,
+    gallery = Gallery(name=name, slug=free_slug(org.id, slugify(name) or 'gallery'), organization_id=org.id,
                       owner_id=current_user.id, is_public=bool(data.get('is_public', False)))
-    set_credits(gallery, [{'role': GalleryCredit.DEFAULT_ROLE}])
+    set_credits(gallery, default_credits(org))
     db.session.add(gallery)
     db.session.commit()
     run = _start_import(gallery, folder)

@@ -19,6 +19,7 @@ PREFERENCES = {
     'proofing': ('Client selections', 'A client submits their favorite photos', True),
     'downloads': ('Gallery downloads', 'A visitor who left their email downloads a full gallery', False),
     'storage': ('Storage warnings', 'Your organization nears or reaches its storage limit', True),
+    'drive_sync': ('Google Drive sync', 'New galleries are created from your organization\'s Drive folder', True),
     'organization': ('Organization changes', 'New domains, suspension and reactivation', True),
     'job_failures': ('Background failures', 'Processing or delivery keeps failing (super admins only)', True),
 }
@@ -265,6 +266,34 @@ def drive_import_finished(admin, gallery, imported, already, other, failed):
         'details': details,
         'button': {'label': 'Open gallery', 'url': admin_link(org, f'/galleries/{gallery.id}')},
     }, org)
+
+
+def _drive_sync_recipients(org, actor_id, initial):
+    """The first sync reports to whoever connected the folder; later ones to members who opted in."""
+    actor = db.session.get(Admin, actor_id) if actor_id else None
+    if initial and actor is not None and actor.is_active:
+        return [actor]
+    return _members(org, 'drive_sync')
+
+
+def drive_sync_finished(org, actor_id, meta):
+    created, done, failed = meta['created'], meta['done'], meta['failed']
+    folders = [f for f in meta['folders'] if f.get('new') and f.get('gallery_id')]
+    heading = ('Your Google Drive folder is connected' if meta['initial']
+               else f"{created} new {'gallery' if created == 1 else 'galleries'} from Google Drive")
+    details = [('Watched folder', meta['root']), ('New galleries', str(created)), ('Photos imported', str(done))]
+    details += [(label, str(meta[key])) for key, label in (('failed', 'Could not import'),
+                                                         ('ignored', 'Folders marked do-not-import')) if meta[key]]
+    for admin in _drive_sync_recipients(org, actor_id, meta['initial']):
+        send_email(admin.email, {
+            'subject': f"{heading}: {done} photos imported", 'eyebrow': 'Google Drive sync', 'heading': heading,
+            'paragraphs': ['Each folder became a private gallery. New photos added to those folders are imported '
+                           'automatically.' if meta['initial'] else 'New folders appeared in your watched Drive '
+                           'folder and were imported as private galleries.'],
+            'quote': '\n'.join(f"{f['name']}: {f['done']} photos" for f in folders[:15]) or None,
+            'details': details,
+            'button': {'label': 'Open Drive sync', 'url': admin_link(org, '/drive-sync')},
+        }, org)
 
 
 def job_failed(run):

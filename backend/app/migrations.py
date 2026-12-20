@@ -245,6 +245,10 @@ def add_mail_account_scopes():
     _add_columns('mail_accounts', {'scopes': 'TEXT NULL'})
 
 
+def add_photographer_instagram():
+    _add_columns('organizations', {'photographer_instagram': 'VARCHAR(100) NULL', 'drive_gallery_defaults': 'JSON NULL'})
+
+
 # Append only. Ids are stored in schema_migrations, so never rename one.
 # Steps must not query models through the ORM for tables that a *later* step
 # alters: the model already has the new columns, the database doesn't yet.
@@ -259,6 +263,7 @@ MIGRATIONS = [
     ('0008_two_factor_notifications_jobs', add_security_and_jobs_columns),
     ('0009_organization_memberships', seed_memberships),
     ('0010_google_account_scopes', add_mail_account_scopes),
+    ('0011_organization_drive_sync_columns', add_photographer_instagram),
 ]
 
 

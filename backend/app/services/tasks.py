@@ -66,16 +66,16 @@ def kv_pop(key):
 
 # -- enqueueing --------------------------------------------------------------
 
-def _rq_options(run, job_id, retries, at_front):
+def _rq_options(run, job_id, retries, at_front, timeout):
     options = {'job_id': job_id or f'run-{run.id}', 'result_ttl': 3600, 'failure_ttl': 7 * 86400,
-               'job_timeout': 1800, 'at_front': at_front}
+               'job_timeout': timeout, 'at_front': at_front}
     if retries:
         options['retry'] = Retry(max=len(retries), interval=list(retries))
     return options
 
 
 def enqueue(queue, func, *args, kind, title, org_id=None, gallery_id=None, meta=None,
-            retries=None, delay=None, job_id=None, at_front=False):
+            retries=None, delay=None, job_id=None, at_front=False, timeout=1800):
     """Record a JobRun and hand the job to rq (or run it now when eager)."""
     run = JobRun(kind=kind, title=title[:255], organization_id=org_id, gallery_id=gallery_id, meta=meta,
                  status='scheduled' if delay else 'queued', rq_job_id=job_id)
@@ -87,7 +87,7 @@ def enqueue(queue, func, *args, kind, title, org_id=None, gallery_id=None, meta=
         if not delay:
             func(run.id, *args)
         return run
-    options = _rq_options(run, job_id, retries, at_front)
+    options = _rq_options(run, job_id, retries, at_front, timeout)
     q = get_queue(queue)
     job = q.enqueue_in(timedelta(seconds=delay), func, run.id, *args, **options) if delay \
         else q.enqueue(func, run.id, *args, **options)
@@ -159,6 +159,36 @@ def _run_tracked(fn, run_id, args, kwargs):
     run.status, run.progress, run.finished_at = 'succeeded', 100, datetime.utcnow()
     db.session.commit()
     return result
+
+
+def in_worker_context(fn):
+    """Run an untracked job (no JobRun row) inside the worker's app context."""
+    @wraps(fn)
+    def wrapper(*args, **kwargs):
+        if has_app_context():
+            return fn(*args, **kwargs)
+        with _worker_app.app_context():
+            try:
+                return fn(*args, **kwargs)
+            finally:
+                db.session.remove()
+    return wrapper
+
+
+def schedule_untracked(queue, func, delay, job_id):
+    """Run func later without recording a JobRun (quiet periodic checks). No-op when eager."""
+    if current_app.config['TASKS_EAGER']:
+        return
+    get_queue(queue).enqueue_in(timedelta(seconds=delay), func, job_id=job_id, result_ttl=0,
+                                failure_ttl=86400, job_timeout=600)
+
+
+def pending_job_ids(queue):
+    """Ids of jobs waiting in the queue or scheduled for later."""
+    if current_app.config['TASKS_EAGER']:
+        return []
+    q = get_queue(queue)
+    return q.scheduled_job_registry.get_job_ids() + q.job_ids
 
 
 def tracked(fn):

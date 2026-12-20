@@ -88,22 +88,34 @@ def folder_info(folder_id, resource_key=None):
     return meta
 
 
-def list_images(folder_id, resource_key=None):
-    """Image files directly inside the folder, sorted by name, plus a count of skipped files."""
-    files, page_token = [], None
-    query = f"'{folder_id}' in parents and trashed = false and mimeType != '{FOLDER_MIME}'"
+def _list_children(folder_id, resource_key, condition, fields):
+    """Every non-trashed item in the folder matching the extra query condition."""
+    items, page_token = [], None
+    query = f"'{folder_id}' in parents and trashed = false and {condition}"
     while True:
         params = {'q': query, 'pageSize': 1000, 'supportsAllDrives': 'true', 'includeItemsFromAllDrives': 'true',
-                  'fields': 'nextPageToken,files(id,name,mimeType,size,modifiedTime)', 'orderBy': 'name'}
+                  'fields': f'nextPageToken,files({fields})', 'orderBy': 'name'}
         if page_token:
             params['pageToken'] = page_token
         page = _get(f'{API}?{urllib.parse.urlencode(params)}', folder_id, resource_key)
-        files.extend(page.get('files', []))
+        items.extend(page.get('files', []))
         page_token = page.get('nextPageToken')
         if not page_token:
             break
+    return items
+
+
+def list_images(folder_id, resource_key=None):
+    """Image files directly inside the folder, sorted by name, plus a count of skipped files."""
+    files = _list_children(folder_id, resource_key, f"mimeType != '{FOLDER_MIME}'",
+                           'id,name,mimeType,size,modifiedTime')
     images = [f for f in files if f.get('mimeType') in IMPORTABLE]
     return images, len(files) - len(images)
+
+
+def list_subfolders(folder_id, resource_key=None):
+    """Folders directly inside the folder, sorted by name: [{id, name, resourceKey?}]."""
+    return _list_children(folder_id, resource_key, f"mimeType = '{FOLDER_MIME}'", 'id,name,resourceKey,modifiedTime')
 
 
 def download(file_id, folder_id, resource_key, destination):

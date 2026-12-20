@@ -6,6 +6,7 @@ from flask_login import current_user
 from app import cache
 from app.models import db, Admin, AuditLog, Inquiry, Gallery, OrganizationMembership
 from app.services.analytics import org_analytics
+from app.services.gallery_access import clean_instagram
 from app.services.members import MemberError, serialize_member, create_member, update_member, remove_from_org
 from app.services.org_assets import AssetError, save_asset, remove_asset
 from app.services.org_settings import THEMES, clean_settings, clean_accent, resolve_settings
@@ -26,6 +27,7 @@ def org_payload(org):
         'favicon_url': asset_url(org, 'favicon'),
         'portrait_url': asset_url(org, 'portrait'),
         'storage_quota_mb': org.storage_quota_mb,
+        'photographer_instagram': org.photographer_instagram,
         'domains': [{'id': d.id, 'domain': d.domain, 'is_primary': d.is_primary} for d in org.domains],
         'site_url': public_site_url(org),
         'settings': resolve_settings(org.settings),
@@ -51,6 +53,8 @@ def apply_org_profile(org, data):
         org.theme = data['theme']
     if 'accent_color' in data:
         org.accent_color = clean_accent(data['accent_color'])
+    if 'photographer_instagram' in data:
+        org.photographer_instagram = clean_instagram(data['photographer_instagram'])
     if 'settings' in data:
         org.settings = clean_settings(data['settings'], org.settings)
     return None

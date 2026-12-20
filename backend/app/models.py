@@ -21,6 +21,10 @@ class Organization(db.Model):
     favicon_filename = db.Column(db.String(255), nullable=True)
     portrait_filename = db.Column(db.String(255), nullable=True)
     storage_quota_mb = db.Column(db.Integer, nullable=True)
+    # Credited as Photographer on galleries created for this organization.
+    photographer_instagram = db.Column(db.String(100), nullable=True)
+    # Settings every gallery created by the Drive sync starts with (services/gallery_defaults).
+    drive_gallery_defaults = db.Column(db.JSON, nullable=True)
     # Highest storage warning already emailed (0, 80 or 100 percent).
     quota_alert_level = db.Column(db.Integer, default=0, nullable=False)
     settings = db.Column(db.JSON, nullable=True)
@@ -37,6 +41,8 @@ class Organization(db.Model):
                                   cascade='all, delete-orphan')
     page_views = db.relationship('PageView', lazy='dynamic', cascade='all, delete-orphan')
     inquiries = db.relationship('Inquiry', lazy='dynamic', cascade='all, delete-orphan')
+    drive_source = db.relationship('DriveSyncSource', uselist=False, cascade='all, delete-orphan')
+    drive_folders = db.relationship('DriveSyncFolder', lazy='dynamic', cascade='all, delete-orphan')
 
     def __repr__(self):
         return f'<Organization {self.slug}>'
@@ -367,6 +373,57 @@ class MailAccount(db.Model):
     sent_count = db.Column(db.Integer, default=0, nullable=False)
     # Space-separated OAuth scopes Google granted (Drive imports need drive.readonly).
     scopes = db.Column(db.Text, nullable=True)
+
+
+class DriveSyncSource(db.Model):
+    """An organization's watched Google Drive folder: each subfolder becomes a private gallery."""
+    __tablename__ = 'drive_sync_sources'
+
+    INTERVALS = (15, 30, 60, 360, 1440)
+
+    id = db.Column(db.Integer, primary_key=True)
+    organization_id = db.Column(db.Integer, db.ForeignKey('organizations.id'), nullable=False, unique=True)
+    folder_id = db.Column(db.String(128), nullable=False)
+    resource_key = db.Column(db.String(128), nullable=True)
+    folder_name = db.Column(db.String(255), nullable=False)
+    enabled = db.Column(db.Boolean, default=True, nullable=False)
+    interval_minutes = db.Column(db.Integer, default=15, nullable=False)
+    created_by_id = db.Column(db.Integer, nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    last_checked_at = db.Column(db.DateTime, nullable=True)
+    last_synced_at = db.Column(db.DateTime, nullable=True)
+    last_error = db.Column(db.Text, nullable=True)
+    # JobRun of the sync in progress (or the most recent one).
+    current_run_id = db.Column(db.Integer, nullable=True)
+    initial_run_id = db.Column(db.Integer, nullable=True)
+
+
+class DriveSyncFolder(db.Model):
+    """One subfolder of the watched folder and the gallery it fills.
+
+    Rows outlive the source and the gallery so a deleted gallery stays
+    'ignored' (never re-imported) even if the folder is connected again.
+    """
+    __tablename__ = 'drive_sync_folders'
+    __table_args__ = (db.UniqueConstraint('organization_id', 'drive_folder_id', name='uq_drive_folder_org'),)
+
+    STATUSES = ('linked', 'ignored')
+
+    id = db.Column(db.Integer, primary_key=True)
+    organization_id = db.Column(db.Integer, db.ForeignKey('organizations.id'), nullable=False, index=True)
+    drive_folder_id = db.Column(db.String(128), nullable=False)
+    name = db.Column(db.String(255), nullable=False)
+    gallery_id = db.Column(db.Integer, nullable=True, index=True)
+    status = db.Column(db.String(20), default='linked', nullable=False)
+    photo_count = db.Column(db.Integer, default=0, nullable=False)
+    # {drive file id: modifiedTime} of every file already imported or tried,
+    # so photos deleted from the gallery are not imported again.
+    seen_files = db.Column(db.JSON, nullable=True)
+    last_synced_at = db.Column(db.DateTime, nullable=True)
+    last_error = db.Column(db.String(500), nullable=True)
+    ignored_at = db.Column(db.DateTime, nullable=True)
+    ignored_by_id = db.Column(db.Integer, nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
 
 
 class SchemaMigration(db.Model):

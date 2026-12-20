@@ -19,7 +19,7 @@ def _modified(drive_file):
     return datetime.strptime(stamp[:19], '%Y-%m-%dT%H:%M:%S') if stamp else None
 
 
-def _import_one(gallery, drive_file, folder, uploader_id):
+def import_one(gallery, drive_file, folder, uploader_id):
     """Download, store and pre-render one photo."""
     temp_dir = current_app.config['TEMP_UPLOAD_PATH']
     os.makedirs(temp_dir, exist_ok=True)
@@ -53,7 +53,7 @@ def _run_import(run, gallery, folder, todo, uploader_id):
             break
         report(run, index * 100 / len(todo), f"Importing {index + 1} of {len(todo)}: {drive_file['name']}")
         try:
-            _import_one(gallery, drive_file, folder, uploader_id)
+            import_one(gallery, drive_file, folder, uploader_id)
             imported += 1
             budget = None if budget is None else budget - size
         except (ImageRejected, drive.DriveError, OSError) as error:
@@ -63,7 +63,7 @@ def _run_import(run, gallery, folder, todo, uploader_id):
     return imported, failed
 
 
-def _finish(gallery):
+def finish_gallery(gallery):
     if not gallery.cover_image_id:
         first = gallery.images.order_by(None).order_by('order').first()
         gallery.cover_image_id = first.id if first else None
@@ -83,7 +83,7 @@ def import_drive_folder(run, gallery_id, folder_id, resource_key, uploader_id):
     report(run, 1, 'Reading the Drive folder')
     todo, already, other = _plan(gallery, folder)
     imported, failed = _run_import(run, gallery, folder, todo, uploader_id) if todo else (0, [])
-    _finish(gallery)
+    finish_gallery(gallery)
     summary = f'{imported} imported' + (f', {already} already here' if already else '') \
         + (f', {other} non-photo files skipped' if other else '') + (f', {len(failed)} failed' if failed else '')
     report(run, 100, summary)

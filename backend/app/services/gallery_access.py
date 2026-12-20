@@ -1,5 +1,6 @@
 """Shared gallery lookups, access checks and serializers."""
 import os
+import re
 import secrets
 
 from flask import jsonify, session, request, current_app
@@ -43,6 +44,33 @@ def set_credits(gallery, credits):
         )
         for i, c in enumerate(credits)
     ]
+
+
+def clean_instagram(value):
+    """A bare Instagram handle from '@handle', 'handle' or an instagram.com profile link."""
+    value = (value or '').strip()
+    match = re.search(r'instagram\.com/([A-Za-z0-9._]+)', value)
+    handle = match.group(1) if match else value.lstrip('@')
+    return re.sub(r'[^A-Za-z0-9._]', '', handle)[:30] or None
+
+
+def default_credits(org):
+    """Credits for a new gallery: the organization's photographer, when set."""
+    return [{'role': GalleryCredit.DEFAULT_ROLE, 'instagram': org.photographer_instagram}]
+
+
+def slug_taken(org_id, slug, exclude_id=None):
+    query = Gallery.query.filter(Gallery.organization_id == org_id, Gallery.slug == slug)
+    if exclude_id:
+        query = query.filter(Gallery.id != exclude_id)
+    return query.first() is not None
+
+
+def free_slug(org_id, slug):
+    candidate, n = slug, 2
+    while slug_taken(org_id, candidate):
+        candidate, n = f'{slug}-{n}', n + 1
+    return candidate
 
 
 def find_public_gallery(slug):

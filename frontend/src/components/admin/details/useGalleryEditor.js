@@ -75,6 +75,21 @@ const useGalleryData = (id, setError) => {
   return { gallery, setGallery, loading, saveState, refreshGallery, handleChange };
 };
 
+// Hide or show every photo in one request.
+const useBulkVisibility = (id, setGallery, { setError, setToast }) => {
+  const setAllVisibility = async (hidden) => {
+    try {
+      const { data } = await imagesAPI.setAllVisibility(id, hidden);
+      setGallery((prev) => ({ ...prev, images: prev.images.map((img) => ({ ...img, is_hidden: hidden })) }));
+      const n = data.changed;
+      setToast(`${n} ${n === 1 ? 'photo' : 'photos'} ${hidden ? 'hidden' : 'shown'}`);
+    } catch (err) {
+      setError(err.response?.data?.error || `Failed to ${hidden ? 'hide' : 'show'} the photos`);
+    }
+  };
+  return setAllVisibility;
+};
+
 const useImageActions = (id, gallery, setGallery, { setError, setToast }) => {
   const setCover = async (imageId) => {
     const newCoverId = gallery.cover_image_id === imageId ? null : imageId;
@@ -132,11 +147,12 @@ export const useGalleryEditor = (id) => {
   const [toast, setToast] = useState('');
   const data = useGalleryData(id, setError);
   const imageActions = useImageActions(id, data.gallery, data.setGallery, { setError, setToast });
+  const setAllVisibility = useBulkVisibility(id, data.setGallery, { setError, setToast });
 
   const copyLink = useCallback(async () => {
     await navigator.clipboard.writeText(galleryPublicUrl(data.gallery));
     setToast('Link copied');
   }, [data.gallery]);
 
-  return { ...data, ...imageActions, copyLink, error, setError, toast, setToast };
+  return { ...data, ...imageActions, setAllVisibility, copyLink, error, setError, toast, setToast };
 };

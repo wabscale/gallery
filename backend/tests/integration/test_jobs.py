@@ -112,3 +112,18 @@ def test_proofing_submission_emails_owner_and_client(app, client, monkeypatch):
     subjects = {(m['To'], m['Subject']) for m in sent}
     assert ('owner@example.com', 'Sam Rivera picked 1 photos in Trip') in subjects
     assert ('sam@example.com', 'Your selection for Trip was received') in subjects
+
+
+def test_hide_and_show_all_photos_at_once(app, client):
+    from app.models import Image
+    gallery_id = _setup(app)
+    login(client, 'owner')
+    for name in ('a.jpg', 'b.jpg', 'c.jpg'):
+        _upload(client, gallery_id, name)
+    url = f'/api/admin/galleries/{gallery_id}/images/visibility'
+    assert client.put(url, json={'is_hidden': 'yes'}).status_code == 400
+    assert client.put(url, json={'is_hidden': True}).json == {'changed': 3, 'is_hidden': True}
+    with app.app_context():
+        assert Image.query.filter_by(gallery_id=gallery_id, is_hidden=False).count() == 0
+    assert client.put(url, json={'is_hidden': True}).json['changed'] == 0
+    assert client.put(url, json={'is_hidden': False}).json['changed'] == 3

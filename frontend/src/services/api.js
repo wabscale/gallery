@@ -161,6 +161,7 @@ export const imagesAPI = {
   uploadWatermarkImage: (galleryId, file) => upload(`/admin/galleries/${galleryId}/watermark-image`, file),
   deleteWatermarkImage: (galleryId) => api.delete(`/admin/galleries/${galleryId}/watermark-image`),
   updateVisibility: (id, isHidden) => api.put(`/admin/images/${id}/visibility`, { is_hidden: isHidden }),
+  setAllVisibility: (galleryId, isHidden) => api.put(`/admin/galleries/${galleryId}/images/visibility`, { is_hidden: isHidden }),
   updateOrder: (id, order) => api.put(`/admin/images/${id}/order`, { order }),
 };
 

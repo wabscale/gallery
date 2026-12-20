@@ -403,6 +403,24 @@ def watermark_preview(gallery_id, image_id):
     return send_file(preview_path, mimetype='image/jpeg')
 
 
+@bp.route('/api/admin/galleries/<int:gallery_id>/images/visibility', methods=['PUT'])
+@admin_required
+@audit_log('update_all_visibility', 'gallery')
+def update_all_image_visibility(gallery_id):
+    """Hide or show every photo in the gallery at once."""
+    gallery = org_gallery_or_404(gallery_id)
+    is_hidden = (request.get_json() or {}).get('is_hidden')
+    if not isinstance(is_hidden, bool):
+        return jsonify({'error': 'is_hidden must be true or false'}), 400
+    changed = Image.query.filter(Image.gallery_id == gallery.id, Image.is_hidden.isnot(is_hidden))\
+        .update({'is_hidden': is_hidden}, synchronize_session=False)
+    db.session.commit()
+    if changed:
+        schedule_zip_prebuild(gallery)
+        cache.clear()
+    return jsonify({'changed': changed, 'is_hidden': is_hidden}), 200
+
+
 @bp.route('/api/admin/images/<int:id>/visibility', methods=['PUT'])
 @admin_required
 @audit_log('update_visibility', 'image')

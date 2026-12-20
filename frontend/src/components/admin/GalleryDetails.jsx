@@ -148,6 +148,7 @@ const GalleryDetails = () => {
               onUploadComplete={editor.refreshGallery}
               onSetCover={editor.setCover}
               onToggleVisibility={editor.toggleVisibility}
+              onSetAllVisibility={editor.setAllVisibility}
               onDeleteImage={editor.deleteImage}
               onDeleteAll={editor.deleteAllImages}
             />

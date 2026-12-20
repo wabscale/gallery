@@ -5,7 +5,7 @@ import {
 } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import {
-  Search, Close, GridView, Apps, MoreVert, Refresh, BrandingWatermark, DeleteSweep
+  Search, Close, GridView, Apps, MoreVert, Refresh, BrandingWatermark, DeleteSweep, Visibility, VisibilityOff
 } from '@mui/icons-material';
 import { useIsMobile } from '../../../hooks/useIsMobile';
 
@@ -49,7 +49,7 @@ const SearchField = ({ value, onChange }) => (
   />
 );
 
-const BulkActionsMenu = ({ watermarkEnabled, onAction }) => {
+const BulkActionsMenu = ({ watermarkEnabled, onAction, counts, onSetAllVisibility }) => {
   const isMobile = useIsMobile();
   const [anchor, setAnchor] = useState(null);
   const run = (action) => () => {
@@ -83,6 +83,12 @@ const BulkActionsMenu = ({ watermarkEnabled, onAction }) => {
             <ListItemText>Regenerate watermarks</ListItemText>
           </MenuItem>
         )}
+        {counts.hidden > 0 && counts.visible > 0 && (
+          <MenuItem onClick={() => { setAnchor(null); onSetAllVisibility(false); }}>
+            <ListItemIcon><Visibility fontSize="small" /></ListItemIcon>
+            <ListItemText>Show all photos</ListItemText>
+          </MenuItem>
+        )}
         <Divider />
         <MenuItem onClick={run('deleteAll')} sx={{ color: 'error.main' }}>
           <ListItemIcon><DeleteSweep fontSize="small" color="error" /></ListItemIcon>
@@ -93,9 +99,35 @@ const BulkActionsMenu = ({ watermarkEnabled, onAction }) => {
   );
 };
 
+// Hides every photo, or shows them all again once everything is hidden.
+const HideAllButton = ({ counts, onSetAllVisibility }) => {
+  const isMobile = useIsMobile();
+  const [busy, setBusy] = useState(false);
+  const hide = counts.visible > 0;
+  const label = hide ? 'Hide all' : 'Show all';
+  const click = async () => {
+    setBusy(true);
+    await onSetAllVisibility(hide);
+    setBusy(false);
+  };
+  const icon = hide ? <VisibilityOff fontSize="small" /> : <Visibility fontSize="small" />;
+  return isMobile ? (
+    <Tooltip title={`${label} photos`}>
+      <IconButton onClick={click} disabled={busy} aria-label={`${label} photos`}
+        sx={{ order: 2, border: '1px solid', borderColor: 'divider', borderRadius: 1, width: 40, height: 40 }}>
+        {icon}
+      </IconButton>
+    </Tooltip>
+  ) : (
+    <Button variant="outlined" startIcon={icon} onClick={click} disabled={busy} sx={{ order: 4, height: 40, whiteSpace: 'nowrap' }}>
+      {label}
+    </Button>
+  );
+};
+
 // Phones: search, density and actions on the first line, filter below.
 // Wider screens: everything on one line.
-const PhotoToolbar = ({ search, onSearch, filter, onFilter, counts, density, onDensity, watermarkEnabled, onAction }) => (
+const PhotoToolbar = ({ search, onSearch, filter, onFilter, counts, density, onDensity, watermarkEnabled, onAction, onSetAllVisibility }) => (
   <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1.5 }}>
     <SearchField value={search} onChange={onSearch} />
     <ToggleButtonGroup
@@ -128,7 +160,8 @@ const PhotoToolbar = ({ search, onSearch, filter, onFilter, counts, density, onD
         <Tooltip title="Small tiles"><Apps fontSize="small" /></Tooltip>
       </ToggleButton>
     </ToggleButtonGroup>
-    <BulkActionsMenu watermarkEnabled={watermarkEnabled} onAction={onAction} />
+    <HideAllButton counts={counts} onSetAllVisibility={onSetAllVisibility} />
+    <BulkActionsMenu watermarkEnabled={watermarkEnabled} onAction={onAction} counts={counts} onSetAllVisibility={onSetAllVisibility} />
   </Box>
 );
 

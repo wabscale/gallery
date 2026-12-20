@@ -84,7 +84,7 @@ const PanelDialogs = ({ gallery, images, dialog, onCloseDialog, deleteTarget, on
   </>
 );
 
-const PhotosPanel = ({ gallery, onUploadComplete, onSetCover, onToggleVisibility, onDeleteImage, onDeleteAll }) => {
+const PhotosPanel = ({ gallery, onUploadComplete, onSetCover, onToggleVisibility, onSetAllVisibility, onDeleteImage, onDeleteAll }) => {
   const images = gallery.images || [];
   const isTouch = useIsTouch();
   const [search, setSearch] = useState('');
@@ -133,6 +133,7 @@ const PhotosPanel = ({ gallery, onUploadComplete, onSetCover, onToggleVisibility
           density={density} onDensity={setDensity}
           watermarkEnabled={gallery.watermark_enabled}
           onAction={setDialog}
+          onSetAllVisibility={onSetAllVisibility}
         />
       )}
 

@@ -139,3 +139,16 @@ def test_http_layer_sends_token_resource_key_and_maps_errors(app, monkeypatch):
         with pytest.raises(google_drive.DriveError) as error:
             google_drive._get(f'{google_drive.API}/x', 'x', None)
     assert error.value.status == 404 and 'Anyone with the link' in str(error.value)
+
+
+def test_expired_google_access_is_reported_not_a_server_error(app, client, monkeypatch):
+    _owner(app)
+    login(client, 'owner')
+    monkeypatch.setattr(mail_transport, 'drive_enabled', lambda account=None: True)
+
+    def revoked(force_refresh=False):
+        raise mail_transport.MailAccountRevoked('invalid_grant')
+    monkeypatch.setattr(mail_transport, 'google_access_token', revoked)
+    response = client.post('/api/admin/galleries/drive-preview', json={'url': FOLDER})
+    assert response.status_code == 409
+    assert 'reconnect' in response.json['error']

@@ -56,10 +56,21 @@ def _error_message(error, account_email):
     return f'Google Drive error {error.code}: {reason or error.reason}'
 
 
+REVOKED_MESSAGE = ('Google access for the connected account has expired or was revoked, so Drive cannot be read. '
+                   'A super admin needs to reconnect it under Platform > System.')
+
+
+def _access_token(force_refresh):
+    try:
+        return mt.google_access_token(force_refresh=force_refresh)
+    except mt.MailAccountRevoked as error:
+        raise DriveError(REVOKED_MESSAGE, 409) from error
+
+
 def _get(url, folder_id, resource_key, stream=False):
     """GET with the account's token, retrying once on an expired token."""
     for attempt in range(2):
-        token = mt.google_access_token(force_refresh=attempt > 0)
+        token = _access_token(force_refresh=attempt > 0)
         request = urllib.request.Request(url, headers=_headers(folder_id, resource_key, token))
         try:
             response = urllib.request.urlopen(request, timeout=60)

@@ -16,7 +16,7 @@ FROM dev AS builder
 
 RUN npm run build
 
-FROM nginx:alpine
+FROM nginx:1.31.11-alpine
 
 COPY --from=builder /app/dist /usr/share/nginx/html
 

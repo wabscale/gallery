@@ -133,6 +133,12 @@ export const DeleteGalleryDialog = ({ gallery, onClose, onConfirm }) => {
         <Typography variant="body2" color="text.secondary">
           This permanently deletes the gallery and all of its photos. This cannot be undone.
         </Typography>
+        {gallery?.drive_synced && (
+          <Alert severity="info" icon={<DriveMark size={18} />} sx={{ mt: 2 }}>
+            This gallery was imported from your organization's Google Drive folder. Its folder will be marked
+            do-not-import, so it won't come back on the next sync. You can undo that on the Drive sync page.
+          </Alert>
+        )}
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose} disabled={deleting}>Cancel</Button>

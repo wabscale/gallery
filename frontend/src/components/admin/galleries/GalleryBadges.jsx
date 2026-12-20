@@ -2,6 +2,7 @@ import { Box, Chip } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import { Lock, AlternateEmail, Download, BrandingWatermark, PhotoLibrary, Favorite, Star } from '@mui/icons-material';
 import { IconBadge } from '../common/DataList';
+import { DriveMark } from '../drive/DriveFolderField';
 
 export const coverUrl = (gallery, size = 'small') => (
   gallery.cover_image_id
@@ -42,6 +43,7 @@ export const VisibilityChip = ({ isPublic, overlay }) => (
 // Feature flags are only shown when enabled so a row stays quiet by default.
 export const FeatureBadges = ({ gallery }) => {
   const badges = [
+    gallery.drive_synced && { key: 'gd', icon: <DriveMark size={14} />, title: 'Synced from Google Drive', color: 'primary' },
     gallery.is_featured && { key: 'ft', icon: <Star />, title: 'Featured on the landing page', color: 'secondary' },
     gallery.proofing_enabled && { key: 'pf', icon: <Favorite />, title: 'Client proofing enabled', color: 'secondary' },
     gallery.has_password && { key: 'pw', icon: <Lock />, title: 'Password protected', color: 'secondary' },
@@ -80,7 +82,7 @@ export const GalleryCover = ({ gallery, size = 'small', sx }) => {
         <Box
           component="img"
           src={url}
-          alt=""
+          alt={`Cover of ${gallery.name}`}
           loading="lazy"
           className="gallery-cover-img"
           sx={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', transition: 'transform 0.5s ease' }}

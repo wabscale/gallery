@@ -178,6 +178,18 @@ export const orgAPI = {
   legalTemplates: () => api.get('/admin/legal-templates'),
 };
 
+// Organization-wide Google Drive sync: one watched folder, a private gallery per subfolder.
+export const driveSyncAPI = {
+  get: () => api.get('/admin/drive-sync'),
+  preview: (url) => api.post('/admin/drive-sync/preview', { url }),
+  connect: (data) => api.post('/admin/drive-sync', data),
+  update: (data) => api.put('/admin/drive-sync', data),
+  disconnect: () => api.delete('/admin/drive-sync'),
+  syncNow: () => api.post('/admin/drive-sync/sync'),
+  allowFolder: (id) => api.post(`/admin/drive-sync/folders/${id}/allow`),
+  ignoreFolder: (id) => api.post(`/admin/drive-sync/folders/${id}/ignore`),
+};
+
 export const membersAPI = {
   list: () => api.get('/admin/members'),
   create: (data) => api.post('/admin/members', data),

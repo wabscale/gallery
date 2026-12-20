@@ -1,4 +1,4 @@
-import { Grid, Box } from '@mui/material';
+import { Grid, Box, InputAdornment } from '@mui/material';
 import { Badge, Collections, ColorLens } from '@mui/icons-material';
 import { SectionCard, DebouncedTextField } from '../details/fields';
 import { getThemeSpec } from '../../../site/themes';
@@ -14,6 +14,10 @@ const IdentityCard = ({ org, editor }) => (
         placeholder="Wedding and portrait photography in Boston" helperText="A short line under your name" />
       <DebouncedTextField fullWidth label="Contact email" type="email" value={org.contact_email || ''}
         onChange={(v) => editor.setField('contact_email', v)} helperText="Shown on the contact section when enabled" />
+      <DebouncedTextField fullWidth label="Photographer Instagram" value={org.photographer_instagram || ''}
+        onChange={(v) => editor.setField('photographer_instagram', v)} placeholder="yourhandle"
+        slotProps={{ input: { startAdornment: <InputAdornment position="start">@</InputAdornment> } }}
+        helperText="Credited as Photographer on every new gallery, including ones imported from Google Drive" />
       <DebouncedTextField fullWidth label="Browser tab title" value={org.settings.site_title}
         onChange={(v) => editor.setSetting('site_title', v)} placeholder={org.name} helperText="Defaults to the organization name" />
     </Box>

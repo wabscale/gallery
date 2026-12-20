@@ -12,6 +12,7 @@ const AdminLayout = lazy(() => import('./components/admin/AdminLayout'));
 const OrgDashboard = lazy(() => import('./components/admin/dashboard/OrgDashboard'));
 const GalleryManager = lazy(() => import('./components/admin/GalleryManager'));
 const GalleryDetails = lazy(() => import('./components/admin/GalleryDetails'));
+const DriveSyncPage = lazy(() => import('./components/admin/drive/sync/DriveSyncPage'));
 const SiteEditor = lazy(() => import('./components/admin/site/SiteEditor'));
 const Inquiries = lazy(() => import('./components/admin/inquiries/Inquiries'));
 const Team = lazy(() => import('./components/admin/team/Team'));
@@ -106,6 +107,7 @@ function App() {
             <Route index element={<OrgDashboard />} />
             <Route path="galleries" element={<GalleryManager />} />
             <Route path="galleries/:id" element={<GalleryDetails />} />
+            <Route path="drive-sync" element={<DriveSyncPage />} />
             <Route path="inquiries" element={<Inquiries />} />
             <Route path="team" element={<Team />} />
             <Route path="activity" element={<ActivityPage />} />

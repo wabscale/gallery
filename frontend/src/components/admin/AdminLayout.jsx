@@ -7,7 +7,7 @@ import {
 import { alpha } from '@mui/material/styles';
 import {
   SpaceDashboard, PhotoLibrary, Groups, Palette, Logout, LightMode, DarkMode, Menu as MenuIcon,
-  Inbox, Domain, ManageAccounts, History, UnfoldMore, Check, OpenInNew, Insights, Bolt, Dns,
+  Inbox, Domain, ManageAccounts, History, UnfoldMore, Check, OpenInNew, Insights, Bolt, Dns, AddToDrive,
 } from '@mui/icons-material';
 import { useAuth } from '../../hooks/useAuth';
 import { useAdminOrg } from '../../hooks/useAdminOrg';
@@ -19,6 +19,7 @@ const DRAWER_WIDTH = 264;
 const ORG_NAV = [
   { label: 'Dashboard', path: '/admin', icon: <SpaceDashboard /> },
   { label: 'Galleries', path: '/admin/galleries', icon: <PhotoLibrary /> },
+  { label: 'Drive sync', path: '/admin/drive-sync', icon: <AddToDrive /> },
   { label: 'Inquiries', path: '/admin/inquiries', icon: <Inbox /> },
   { label: 'Site & branding', path: '/admin/site', icon: <Palette />, orgAdmin: true },
   { label: 'Team', path: '/admin/team', icon: <Groups /> },

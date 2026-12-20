@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { Container, Grid, Box, Typography, TextField, Button, Alert, Avatar, Skeleton, Chip } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import { Password, NotificationsActive } from '@mui/icons-material';
-import { SectionCard, SwitchRow } from '../details/fields';
+import { SectionCard } from '../details/fields';
+import NotificationPrefs, { useNotificationPrefs } from '../common/NotificationPrefs';
 import { ListShell } from '../common/DataList';
 import { accountAPI } from '../../../services/api';
 import { formatRelative } from '../common/format';
@@ -44,16 +45,13 @@ const PasswordCard = ({ account }) => {
   );
 };
 
-const NotificationsCard = ({ account, onChange }) => {
-  const toggle = async (key, enabled) => {
-    const r = await accountAPI.updateNotifications({ [key]: enabled });
-    onChange(r.data.notifications);
-  };
+const saveOwnPrefs = (patch) => accountAPI.updateNotifications(patch).then((r) => r.data.notifications);
+
+const NotificationsCard = ({ account }) => {
+  const { prefs, error, setError, change } = useNotificationPrefs(account.notifications, saveOwnPrefs);
   return (
-    <SectionCard icon={<NotificationsActive />} title="Email notifications" subtitle={`Sent to ${account.email}. Security emails are always sent.`} flush>
-      {account.notifications.map((n) => (
-        <SwitchRow key={n.key} label={n.label} description={n.description} checked={n.enabled} onChange={(v) => toggle(n.key, v)} />
-      ))}
+    <SectionCard icon={<NotificationsActive />} title="Notifications" subtitle="Everything is off until you opt in" flush>
+      <NotificationPrefs prefs={prefs} email={account.email} error={error} onChange={change} onDismissError={() => setError('')} />
     </SectionCard>
   );
 };
@@ -93,7 +91,7 @@ const AccountPage = () => {
               <PasswordCard account={account} />
             </Grid>
             <Grid size={{ xs: 12, md: 6 }}>
-              <NotificationsCard account={account} onChange={(notifications) => setAccount({ ...account, notifications })} />
+              <NotificationsCard account={account} />
             </Grid>
           </Grid>
         </>

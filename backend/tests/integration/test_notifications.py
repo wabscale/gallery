@@ -6,7 +6,7 @@ from app.models import db, Admin, JobRun, MailAccount, Organization
 from app.services import mail_transport
 from app.services.secret_box import encrypt
 from app.services.org_settings import clean_settings
-from tests.conftest import make_admin, make_org
+from tests.conftest import all_notifications, login, make_admin, make_org
 
 INQUIRY = {'name': 'Taylor Brooks', 'email': 'taylor@example.com', 'message': 'Do you shoot weddings?'}
 
@@ -50,7 +50,7 @@ def test_inquiry_emails_members_and_auto_replies_in_org_theme(app, client, outbo
 def test_preferences_and_auto_reply_toggle(app, client, outbox):
     org_id = _studio(app)
     with app.app_context():
-        Admin.query.filter_by(username='editor').one().notification_prefs = {'inquiries': False}
+        Admin.query.filter_by(username='editor').one().notification_prefs = {**all_notifications(), 'inquiries': False}
         org = db.session.get(Organization, org_id)
         org.settings = clean_settings({'emails': {'contact_auto_reply': False}}, org.settings)
         db.session.commit()
@@ -121,3 +121,32 @@ def test_google_oauth_connects_account(app, client, monkeypatch):
     assert status['transport'] == 'gmail' and status['account']['email'] == 'studio@gmail.com'
     # The state is single use
     assert 'email_error=expired' in client.get(f'/api/platform/email/google/callback?state={state}&code=xyz').headers['Location']
+
+
+def test_notifications_are_opt_in_with_a_master_switch(app, client, outbox):
+    from app.services import notifications
+    with app.app_context():
+        org = Organization.query.filter_by(is_default=True).one()
+        fresh = make_admin('fresh', org, notifications=False)
+        assert not notifications.wants(fresh, 'inquiries')
+        fresh.notification_prefs = {'inquiries': True}
+        assert not notifications.wants(fresh, 'inquiries')        # master switch still off
+        fresh.notification_prefs = {'email_enabled': True}
+        assert not notifications.wants(fresh, 'inquiries')        # type not chosen
+        fresh.notification_prefs = {'email_enabled': True, 'inquiries': True}
+        assert notifications.wants(fresh, 'inquiries') and not notifications.wants(fresh, 'storage')
+
+
+def test_super_admin_edits_another_users_notifications(app, client):
+    with app.app_context():
+        org = Organization.query.filter_by(is_default=True).one()
+        make_admin('boss', org, super_admin=True)
+        target = make_admin('target', org, notifications=False).id
+    login(client, 'boss')
+    prefs = client.get(f'/api/platform/users/{target}/notifications').json['notifications']
+    assert prefs['email_enabled'] is False and not any(t['enabled'] for t in prefs['types'])
+    updated = client.put(f'/api/platform/users/{target}/notifications',
+                         json={'email_enabled': True, 'inquiries': True, 'bogus': True}).json['notifications']
+    assert updated['email_enabled'] and [t['key'] for t in updated['types'] if t['enabled']] == ['inquiries']
+    login(client, 'target')
+    assert client.get(f'/api/platform/users/{target}/notifications').status_code == 403

@@ -30,8 +30,16 @@ def client(app):
     return app.test_client()
 
 
-def make_admin(username, org=None, super_admin=False, role='admin', password='password123', two_factor=True):
+def all_notifications():
+    """Opted in to every notification email (accounts are opted out by default)."""
+    from app.services.notifications import EMAIL_ENABLED, PREFERENCES
+    return {EMAIL_ENABLED: True, **{key: True for key in PREFERENCES}}
+
+
+def make_admin(username, org=None, super_admin=False, role='admin', password='password123', two_factor=True,
+               notifications=True):
     admin = Admin(username=username, email=f'{username}@example.com',
+                  notification_prefs=all_notifications() if notifications else None,
                   password_hash=bcrypt.generate_password_hash(password).decode('utf-8'),
                   organization_id=org.id if org else None, is_super_admin=super_admin, role=role,
                   totp_secret=pyotp.random_base32() if two_factor else None, totp_enabled=two_factor)

@@ -319,6 +319,23 @@ def update_user(user_id):
     return jsonify(serialize_member(user)), 200
 
 
+@bp.route('/users/<int:user_id>/notifications', methods=['GET'])
+@super_admin_required
+def get_user_notifications(user_id):
+    user = Admin.query.get_or_404(user_id)
+    return jsonify({'notifications': notifications.serialize_prefs(user)}), 200
+
+
+@bp.route('/users/<int:user_id>/notifications', methods=['PUT'])
+@super_admin_required
+@audit_log('update_notifications', 'admin')
+def update_user_notifications(user_id):
+    user = Admin.query.get_or_404(user_id)
+    notifications.apply_prefs(user, request.get_json() or {})
+    db.session.commit()
+    return jsonify({'notifications': notifications.serialize_prefs(user)}), 200
+
+
 # -- organization memberships ------------------------------------------------
 
 @bp.route('/organizations/<int:org_id>/members', methods=['POST'])

@@ -1,7 +1,8 @@
 import { Box, Typography, Chip, IconButton, Tooltip } from '@mui/material';
 import { useState } from 'react';
-import { EditOutlined, DeleteOutline, LockReset, VerifiedUser, GppMaybeOutlined } from '@mui/icons-material';
+import { EditOutlined, DeleteOutline, LockReset, VerifiedUser, GppMaybeOutlined, NotificationsNoneOutlined } from '@mui/icons-material';
 import ResetTwoFactorDialog from './ResetTwoFactorDialog';
+import UserNotificationsDialog from './UserNotificationsDialog';
 import { useAuth } from '../../../hooks/useAuth';
 import { ListShell, ListHeader, HeaderCell, ListRow, Cell, SkeletonRows, InitialsAvatar, StatusDot } from '../common/DataList';
 import { formatRelative, formatDateTime } from '../common/format';
@@ -9,8 +10,8 @@ import { formatRelative, formatDateTime } from '../common/format';
 const template = (showOrg) => ({
   xs: '36px minmax(0, 1fr) auto',
   md: showOrg
-    ? '36px minmax(0, 1.4fr) minmax(0, 1fr) 130px 120px 120px 116px'
-    : '36px minmax(0, 1.6fr) 130px 120px 120px 116px',
+    ? '36px minmax(0, 1.4fr) minmax(0, 1fr) 130px 120px 120px 148px'
+    : '36px minmax(0, 1.6fr) 130px 120px 120px 148px',
 });
 
 const RoleChip = ({ user }) => (
@@ -55,7 +56,7 @@ export const TwoFactorBadge = ({ user }) => (
   </Tooltip>
 );
 
-const UserRow = ({ user, showOrg, isSelf, onEdit, onDelete, onReset, deleteLabel }) => (
+const UserRow = ({ user, showOrg, isSelf, onEdit, onDelete, onReset, onNotifications, deleteLabel }) => (
   <ListRow template={template(showOrg)} dimmed={!user.is_active}>
     <InitialsAvatar name={user.username} />
     <Cell>
@@ -86,6 +87,13 @@ const UserRow = ({ user, showOrg, isSelf, onEdit, onDelete, onReset, deleteLabel
       {user.two_factor_enabled && onReset && (
         <Tooltip title="Reset two-factor"><IconButton size="small" onClick={() => onReset(user)} aria-label={`Reset two-factor for ${user.username}`}><LockReset fontSize="small" /></IconButton></Tooltip>
       )}
+      {onNotifications && (
+        <Tooltip title="Email notifications">
+          <IconButton size="small" onClick={() => onNotifications(user)} aria-label={`Email notifications for ${user.username}`}>
+            <NotificationsNoneOutlined fontSize="small" />
+          </IconButton>
+        </Tooltip>
+      )}
       <Tooltip title="Edit"><IconButton size="small" onClick={() => onEdit(user)} aria-label={`Edit ${user.username}`}><EditOutlined fontSize="small" /></IconButton></Tooltip>
       {!isSelf && (
         <Tooltip title={deleteLabel}>
@@ -102,6 +110,7 @@ const UserRow = ({ user, showOrg, isSelf, onEdit, onDelete, onReset, deleteLabel
 const UserTable = ({ users, loading, showOrg, onEdit, onDelete, onChanged, empty, deleteLabel = 'Delete' }) => {
   const { user: me } = useAuth();
   const [resetting, setResetting] = useState(null);
+  const [notifying, setNotifying] = useState(null);
   return (
     <ListShell>
       <ListHeader template={template(showOrg).md}>
@@ -117,8 +126,9 @@ const UserTable = ({ users, loading, showOrg, onEdit, onDelete, onChanged, empty
       {!loading && users.length === 0 && empty}
       {users.map((u) => (
         <UserRow key={u.id} user={u} showOrg={showOrg} isSelf={u.id === me?.id} onEdit={onEdit} onDelete={onDelete} deleteLabel={deleteLabel}
-          onReset={me?.is_super_admin ? setResetting : undefined} />
+          onReset={me?.is_super_admin ? setResetting : undefined} onNotifications={me?.is_super_admin ? setNotifying : undefined} />
       ))}
+      <UserNotificationsDialog user={notifying} onClose={() => setNotifying(null)} />
       <ResetTwoFactorDialog user={resetting} isSelf={resetting?.id === me?.id} onClose={() => setResetting(null)}
         onDone={(u) => { setResetting(null); onChanged?.(u); }} />
     </ListShell>

@@ -13,27 +13,57 @@ from app.services.email_render import admin_link, public_site_link, absolute
 from app.services.mailer import send_email
 from app.services.org_settings import resolve_settings
 
-# key: (label, description, default)
+# key: (label, description). Every type is opt-in, and nothing is sent unless
+# the account's master "email notifications" switch (EMAIL_ENABLED) is on too.
+# Security emails (two-factor, password, new account) ignore both.
 PREFERENCES = {
-    'inquiries': ('New inquiries', 'Someone sends a message through your contact form', True),
-    'proofing': ('Client selections', 'A client submits their favorite photos', True),
-    'downloads': ('Gallery downloads', 'A visitor who left their email downloads a full gallery', False),
-    'storage': ('Storage warnings', 'Your organization nears or reaches its storage limit', True),
-    'drive_sync': ('Google Drive sync', 'New galleries are created from your organization\'s Drive folder', True),
-    'organization': ('Organization changes', 'New domains, suspension and reactivation', True),
-    'job_failures': ('Background failures', 'Processing or delivery keeps failing (super admins only)', True),
+    'inquiries': ('New inquiries', 'Someone sends a message through your contact form'),
+    'proofing': ('Client selections', 'A client submits their favorite photos'),
+    'downloads': ('Gallery downloads', 'A visitor who left their email downloads a full gallery'),
+    'storage': ('Storage warnings', 'Your organization nears or reaches its storage limit'),
+    'drive_sync': ('Google Drive sync', 'New galleries are created from your organization\'s Drive folder'),
+    'drive_imports': ('Drive imports', 'A Google Drive import you started finishes'),
+    'organization': ('Organization changes', 'New domains, suspension and reactivation'),
+    'job_failures': ('Background failures', 'Processing or delivery keeps failing (super admins only)'),
 }
+EMAIL_ENABLED = 'email_enabled'
 
 
 def resolved_prefs(admin):
     stored = admin.notification_prefs or {}
-    return {key: bool(stored.get(key, default)) for key, (_, _, default) in PREFERENCES.items()}
+    return {key: bool(stored.get(key, False)) for key in PREFERENCES}
+
+
+def email_enabled(admin):
+    return bool((admin.notification_prefs or {}).get(EMAIL_ENABLED, False))
+
+
+def wants(admin, pref):
+    """Whether this account should get a notification email of this type."""
+    return bool(admin and admin.is_active and email_enabled(admin) and resolved_prefs(admin)[pref])
+
+
+def serialize_prefs(admin):
+    prefs = resolved_prefs(admin)
+    keys = [k for k in PREFERENCES if k != 'job_failures' or admin.is_super_admin]
+    return {'email_enabled': email_enabled(admin),
+            'types': [{'key': k, 'label': PREFERENCES[k][0], 'description': PREFERENCES[k][1], 'enabled': prefs[k]}
+                      for k in keys]}
+
+
+def apply_prefs(admin, data):
+    """Update the master switch and per-type choices from a request body."""
+    prefs = dict(admin.notification_prefs or {})
+    for key in (EMAIL_ENABLED, *PREFERENCES):
+        if isinstance(data.get(key), bool):
+            prefs[key] = data[key]
+    admin.notification_prefs = prefs
 
 
 def _members(org, pref):
     members = Admin.query.join(OrganizationMembership, OrganizationMembership.admin_id == Admin.id)\
         .filter(OrganizationMembership.organization_id == org.id, Admin.is_active.is_(True)).all()
-    return [m for m in members if resolved_prefs(m)[pref]]
+    return [m for m in members if wants(m, pref)]
 
 
 def _when():
@@ -189,7 +219,7 @@ def selection_submitted(selection):
         'button': {'label': 'Review selection', 'url': admin_link(org, f'/galleries/{gallery.id}?tab=proofing')},
     }
     recipients = {m.email for m in _members(org, 'proofing')}
-    if gallery.owner and gallery.owner.is_active and resolved_prefs(gallery.owner)['proofing']:
+    if wants(gallery.owner, 'proofing'):
         recipients.add(gallery.owner.email)
     for email in sorted(recipients):
         send_email(email, content, org, reply_to=selection.client_email)
@@ -254,6 +284,8 @@ def domain_added(org, domain):
 
 def drive_import_finished(admin, gallery, imported, already, other, failed):
     """The person who started a Google Drive import hears how it went."""
+    if not wants(admin, 'drive_imports'):
+        return
     org = gallery.organization
     details = [('Imported', str(imported))]
     details += [(label, str(n)) for label, n in (('Already in the gallery', already), ('Not photos (skipped)', other),
@@ -271,8 +303,8 @@ def drive_import_finished(admin, gallery, imported, already, other, failed):
 def _drive_sync_recipients(org, actor_id, initial):
     """The first sync reports to whoever connected the folder; later ones to members who opted in."""
     actor = db.session.get(Admin, actor_id) if actor_id else None
-    if initial and actor is not None and actor.is_active:
-        return [actor]
+    if initial:
+        return [actor] if wants(actor, 'drive_sync') else []
     return _members(org, 'drive_sync')
 
 
@@ -300,8 +332,7 @@ def job_failed(run):
     """A background job gave up after its retries (email failures excluded to avoid loops)."""
     if run.kind == 'email':
         return
-    supers = [a for a in Admin.query.filter_by(is_super_admin=True, is_active=True).all()
-              if resolved_prefs(a)['job_failures']]
+    supers = [a for a in Admin.query.filter_by(is_super_admin=True, is_active=True).all() if wants(a, 'job_failures')]
     for admin in supers:
         send_email(admin.email, {
             'subject': f'Background job failed: {run.title}', 'eyebrow': 'System',

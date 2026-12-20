@@ -12,13 +12,6 @@ from app.utils.helpers import to_utc_iso
 bp = Blueprint('account', __name__, url_prefix='/api/account')
 
 
-def _preferences(admin):
-    prefs = notifications.resolved_prefs(admin)
-    keys = [k for k in notifications.PREFERENCES if k != 'job_failures' or admin.is_super_admin]
-    return [{'key': k, 'label': notifications.PREFERENCES[k][0], 'description': notifications.PREFERENCES[k][1],
-             'enabled': prefs[k]} for k in keys]
-
-
 @bp.route('', methods=['GET'])
 @admin_required
 def get_account():
@@ -36,7 +29,7 @@ def get_account():
         },
         'password_changed_at': to_utc_iso(admin.password_changed_at),
         'last_login_at': to_utc_iso(admin.last_login_at),
-        'notifications': _preferences(admin),
+        'notifications': notifications.serialize_prefs(admin),
     }), 200
 
 
@@ -78,10 +71,6 @@ def regenerate_recovery_codes():
 def update_notifications():
     data = request.get_json() or {}
     admin = current_user._get_current_object()
-    prefs = dict(admin.notification_prefs or {})
-    for key in notifications.PREFERENCES:
-        if isinstance(data.get(key), bool):
-            prefs[key] = data[key]
-    admin.notification_prefs = prefs
+    notifications.apply_prefs(admin, data)
     db.session.commit()
-    return jsonify({'notifications': _preferences(admin)}), 200
+    return jsonify({'notifications': notifications.serialize_prefs(admin)}), 200

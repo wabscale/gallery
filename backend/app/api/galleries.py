@@ -5,7 +5,7 @@ from app import bcrypt
 from app.models import db, Gallery, GalleryAccessLog
 from app.services.analytics import record_view, external_referrer
 from app.services.gallery_access import (
-    apply_image_sort, find_public_gallery, access_error, has_session_access, grant_session_access,
+    apply_image_sort, landing_order, find_public_gallery, access_error, has_session_access, grant_session_access,
     redeem_share_key, public_gallery_card, public_gallery_detail,
 )
 from app.services.tenancy import require_public_org
@@ -25,8 +25,7 @@ def _gallery_or_404(slug):
 @bp.route('/api/galleries', methods=['GET'])
 def list_public_galleries():
     org = require_public_org()
-    galleries = Gallery.query.filter_by(organization_id=org.id, is_public=True)\
-        .order_by(Gallery.created_at.desc()).all()
+    galleries = landing_order(Gallery.query.filter_by(organization_id=org.id, is_public=True)).all()
     return jsonify([public_gallery_card(g) for g in galleries]), 200
 
 

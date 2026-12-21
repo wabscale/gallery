@@ -249,6 +249,10 @@ def add_photographer_instagram():
     _add_columns('organizations', {'photographer_instagram': 'VARCHAR(100) NULL', 'drive_gallery_defaults': 'JSON NULL'})
 
 
+def add_gallery_landing_position():
+    _add_columns('galleries', {'landing_position': 'INTEGER NULL'})
+
+
 # Append only. Ids are stored in schema_migrations, so never rename one.
 # Steps must not query models through the ORM for tables that a *later* step
 # alters: the model already has the new columns, the database doesn't yet.
@@ -264,6 +268,7 @@ MIGRATIONS = [
     ('0009_organization_memberships', seed_memberships),
     ('0010_google_account_scopes', add_mail_account_scopes),
     ('0011_organization_drive_sync_columns', add_photographer_instagram),
+    ('0012_gallery_landing_position', add_gallery_landing_position),
 ]
 
 

@@ -174,6 +174,8 @@ class Gallery(db.Model):
     thumbnail_aspect_ratio = db.Column(db.String(10), default='4x5', nullable=False)
     hover_animation = db.Column(db.String(20), default='crossfade', nullable=False)
     cover_image_id = db.Column(db.Integer, nullable=True)
+    # Place on the public landing page; NULL galleries follow, newest first.
+    landing_position = db.Column(db.Integer, nullable=True)
     owner_id = db.Column(db.Integer, db.ForeignKey('admins.id'), nullable=False)
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)

@@ -11,6 +11,12 @@ from app.services.tenancy import require_public_org, can_manage_gallery, public_
 from app.utils.helpers import to_utc_iso
 
 
+def landing_order(query):
+    """Galleries in the order chosen for the landing page; unplaced ones follow, newest first."""
+    return query.order_by(Gallery.landing_position.is_(None), Gallery.landing_position, Gallery.created_at.desc(),
+                          Gallery.id.desc())
+
+
 def image_sort_order(sort_setting):
     sort_map = {
         'name_asc': Image.original_filename.asc(),

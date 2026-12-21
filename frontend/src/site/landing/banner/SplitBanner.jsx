@@ -1,6 +1,6 @@
 import { Box, useTheme } from '@mui/material';
 import { alpha } from '@mui/material/styles';
-import { bannerHeight } from './bannerStyles';
+import { bannerHeight, zoomStrength } from './bannerStyles';
 import { useSlideshow, usePreload } from './useSlideshow';
 import SlideStack from './SlideStack';
 import { BannerCopy, SlideCaption, SlideControls } from './BannerParts';
@@ -28,7 +28,7 @@ const SplitBanner = ({ banner, slides }) => {
       <Box sx={{ order: { xs: 1, md: 2 }, position: 'relative', minHeight: { xs: '52svh', md: 'auto' },
         ...(framed && { m: { md: 3 }, borderRadius: { md: `${spec.radius}px` }, overflow: 'hidden', boxShadow: { md: '0 30px 60px -30px rgba(0,0,0,0.35)' } }) }}>
         <SlideStack slides={slides} index={show.index} nextIndex={show.nextIndex} visited={show.visited}
-          kenBurns interval={banner.interval} reduced={show.reduced} />
+          kenBurns={zoomStrength(banner)} interval={banner.interval} reduced={show.reduced} />
       </Box>
     </Box>
   );

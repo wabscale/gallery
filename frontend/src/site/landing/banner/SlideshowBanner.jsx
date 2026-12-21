@@ -17,8 +17,8 @@ const copyPlacement = (spec) => (spec.style === 'neon' || spec.style === 'minima
   ? { align: 'center', justify: 'center' }
   : { align: 'left', justify: 'flex-end' });
 
-// Full-bleed crossfading slideshow; `kenBurns` adds a slow pan and zoom.
-const SlideshowBanner = ({ banner, slides, kenBurns = false }) => {
+// Full-bleed crossfading slideshow; `kenBurns` (0-1) adds a slow pan and zoom.
+const SlideshowBanner = ({ banner, slides, kenBurns = 0 }) => {
   const spec = useTheme().site;
   const show = useSlideshow(slides.length, banner.interval);
   usePreload(slides[show.nextIndex]?.image_url);

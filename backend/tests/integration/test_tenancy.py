@@ -100,12 +100,15 @@ def test_org_settings_are_cleaned(app, client):
     login(client, 'alice')
     response = client.put('/api/admin/org', json={
         'theme': 'cinema', 'accent_color': 'red',
-        'settings': {'banner': {'style': 'bogus', 'interval': 999}, 'unknown': 1,
+        'settings': {'banner': {'style': 'bogus', 'interval': 999, 'zoom': 'wild'}, 'unknown': 1,
                      'sections': [{'id': 'about', 'enabled': True}]},
     })
     settings = response.json['settings']
     assert response.json['theme'] == 'cinema' and response.json['accent_color'] is None
     assert settings['banner']['style'] == 'slideshow' and settings['banner']['interval'] == 20
+    assert settings['banner']['zoom'] == 'standard'
+    response = client.put('/api/admin/org', json={'settings': {'banner': {'zoom': 'subtle'}}})
+    assert response.json['settings']['banner']['zoom'] == 'subtle'
     assert settings['sections'][0] == {'id': 'about', 'enabled': True}
     assert 'unknown' not in settings
 

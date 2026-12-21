@@ -13,4 +13,8 @@ export const scrim = (overlay) => {
   return `linear-gradient(180deg, rgba(0,0,0,${(o * 0.7).toFixed(2)}) 0%, rgba(0,0,0,${(o * 0.35).toFixed(2)}) 38%, rgba(0,0,0,${(o * 0.55).toFixed(2)}) 62%, rgba(0,0,0,${Math.min(0.92, o * 1.25).toFixed(2)}) 100%)`;
 };
 
+// Banner zoom setting -> fraction of the full Ken Burns / drift movement.
+export const ZOOM_STRENGTH = { off: 0, subtle: 0.4, standard: 1 };
+export const zoomStrength = (banner) => ZOOM_STRENGTH[banner.zoom] ?? 1;
+
 export const scrollToWork = (scrollToAnchor) => scrollToAnchor('galleries') || scrollToAnchor('featured');

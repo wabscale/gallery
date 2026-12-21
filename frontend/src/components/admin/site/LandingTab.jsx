@@ -1,7 +1,7 @@
 import { Grid, Box, IconButton, Switch, Typography } from '@mui/material';
 import {
   ViewCarousel, ViewAgenda, ArrowUpward, ArrowDownward, Star, Collections, PhotoLibrary, Person, Sell, FormatQuote, MailOutline,
-  Visibility, Title, AutoAwesomeMosaic,
+  Visibility, Title, AutoAwesomeMosaic, CropFree, ZoomIn, ZoomOutMap,
 } from '@mui/icons-material';
 import { SectionCard, SwitchRow, DebouncedTextField, FieldLabel, OptionTiles, SliderField } from '../details/fields';
 import { BANNER_STYLE_VISUALS, HEIGHT_VISUALS } from './StyleVisuals';
@@ -24,6 +24,13 @@ const SOURCE_OPTIONS = [
   { value: 'selected', label: 'Hand-picked', visual: <AutoAwesomeMosaic /> },
 ];
 
+const ZOOM_OPTIONS = [
+  { value: 'off', label: 'Off', visual: <CropFree /> },
+  { value: 'subtle', label: 'Subtle', visual: <ZoomIn /> },
+  { value: 'standard', label: 'Standard', visual: <ZoomOutMap /> },
+];
+const ZOOM_STYLES = ['kenburns', 'split', 'mosaic'];
+
 const RatioShape = ({ w, h }) => {
   const scale = 26 / Math.max(w, h);
   return <Box sx={{ width: w * scale, height: h * scale, border: '2px solid currentColor', borderRadius: 0.5 }} />;
@@ -43,6 +50,15 @@ export const SECTION_META = {
 const BannerContent = ({ banner, patch, galleries }) => (
   <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3, pt: 2 }}>
     <Box><FieldLabel>Style</FieldLabel><OptionTiles ariaLabel="Banner style" options={STYLE_OPTIONS} value={banner.style} onChange={(v) => patch({ style: v })} columns="repeat(auto-fit, minmax(96px, 1fr))" /></Box>
+    {ZOOM_STYLES.includes(banner.style) && (
+      <Box>
+        <FieldLabel>Zoom animation</FieldLabel>
+        <OptionTiles ariaLabel="Zoom animation" options={ZOOM_OPTIONS} value={banner.zoom} onChange={(v) => patch({ zoom: v })} />
+        <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 1 }}>
+          How much the photos slowly zoom and drift. Subtle keeps more of each photo in frame.
+        </Typography>
+      </Box>
+    )}
     <Box><FieldLabel>Height</FieldLabel><OptionTiles ariaLabel="Banner height" options={HEIGHT_OPTIONS} value={banner.height} onChange={(v) => patch({ height: v })} /></Box>
     <Box>
       <FieldLabel>Photos</FieldLabel>

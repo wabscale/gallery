@@ -1,18 +1,23 @@
 import { useRef } from 'react';
 import { Box } from '@mui/material';
 
+// Each move: [scale, x%, y%] at the start and end, at full strength.
 const KEN_BURNS = [
-  { from: 'scale(1.02) translate(0, 0)', to: 'scale(1.14) translate(-2%, -1.5%)', origin: '30% 40%' },
-  { from: 'scale(1.14) translate(1.5%, 1%)', to: 'scale(1.03) translate(0, 0)', origin: '70% 60%' },
-  { from: 'scale(1.04) translate(1%, -1%)', to: 'scale(1.15) translate(-1%, 1.5%)', origin: '50% 30%' },
+  { from: [1.02, 0, 0], to: [1.14, -2, -1.5], origin: '30% 40%' },
+  { from: [1.14, 1.5, 1], to: [1.03, 0, 0], origin: '70% 60%' },
+  { from: [1.04, 1, -1], to: [1.15, -1, 1.5], origin: '50% 30%' },
 ];
 
-const kenBurnsSx = (i, seconds) => {
+// `strength` (0-1) scales the zoom and pan, so "subtle" is the same move, gentler.
+const frame = ([scale, x, y], strength) => `scale(${1 + (scale - 1) * strength}) translate(${x * strength}%, ${y * strength}%)`;
+
+const kenBurnsSx = (i, seconds, strength) => {
   const k = KEN_BURNS[i % KEN_BURNS.length];
+  const name = `kb-${i % KEN_BURNS.length}-${Math.round(strength * 100)}`;
   return {
     transformOrigin: k.origin,
-    animation: `kb-${i % KEN_BURNS.length} ${seconds}s ease-out forwards`,
-    [`@keyframes kb-${i % KEN_BURNS.length}`]: { from: { transform: k.from }, to: { transform: k.to } },
+    animation: `${name} ${seconds}s ease-out forwards`,
+    [`@keyframes ${name}`]: { from: { transform: frame(k.from, strength) }, to: { transform: frame(k.to, strength) } },
   };
 };
 
@@ -29,7 +34,8 @@ const useActivationKeys = (index) => {
   return keys.current;
 };
 
-const SlideStack = ({ slides, index, nextIndex, visited, kenBurns, interval, reduced }) => {
+// kenBurns: 0 (still) to 1 (full movement).
+const SlideStack = ({ slides, index, nextIndex, visited, kenBurns = 0, interval, reduced }) => {
   const keys = useActivationKeys(index);
   return (
   <Box sx={{ position: 'absolute', inset: 0, overflow: 'hidden', bgcolor: '#000' }}>
@@ -46,7 +52,7 @@ const SlideStack = ({ slides, index, nextIndex, visited, kenBurns, interval, red
             decoding="async"
             sx={{
               width: '100%', height: '100%', objectFit: 'cover', display: 'block',
-              ...(kenBurns && !reduced ? kenBurnsSx(i, interval + 2) : {}),
+              ...(kenBurns > 0 && !reduced ? kenBurnsSx(i, interval + 2, kenBurns) : {}),
             }}
           />
         </Box>

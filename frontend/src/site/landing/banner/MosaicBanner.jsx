@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Box, useTheme } from '@mui/material';
-import { bannerHeight, scrim } from './bannerStyles';
+import { bannerHeight, scrim, zoomStrength } from './bannerStyles';
 import { BannerCopy } from './BannerParts';
 import { useReducedMotion } from '../../layout/useScrolled';
 
@@ -41,17 +41,31 @@ const useMosaic = (count, intervalSeconds, reduced) => {
   return state;
 };
 
-const Tile = ({ area, current, previous }) => (
+const DRIFT_SECONDS = 22;
+const imgSx = { position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' };
+
+// The slow zoom runs on a layer that stays put when the tile swaps photos, so
+// a swap is a plain crossfade instead of the zoom snapping back. Tiles start
+// at different points of the cycle so they don't all breathe in unison.
+const driftSx = (tile, strength) => {
+  if (!strength) return {};
+  const name = `mosaicDrift-${Math.round(strength * 100)}`;
+  return {
+    animation: `${name} ${DRIFT_SECONDS}s ease-in-out infinite alternate`,
+    animationDelay: `${-(tile * DRIFT_SECONDS) / 2.5}s`,
+    [`@keyframes ${name}`]: { from: { transform: 'scale(1)' }, to: { transform: `scale(${1 + 0.08 * strength})` } },
+    '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
+  };
+};
+
+const Tile = ({ area, tile, current, previous, strength }) => (
   <Box sx={{ gridArea: area, position: 'relative', overflow: 'hidden', bgcolor: '#111' }}>
-    {previous && <Box component="img" src={previous.image_url} alt="" aria-hidden sx={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />}
-    <Box key={current.gallery_id} component="img" src={current.image_url} alt={`From the gallery ${current.name}`} decoding="async"
-      sx={{
-        position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover',
-        animation: 'mosaicIn 1.3s ease both, mosaicDrift 18s ease-in-out infinite alternate',
-        '@keyframes mosaicIn': { from: { opacity: 0 }, to: { opacity: 1 } },
-        '@keyframes mosaicDrift': { from: { transform: 'scale(1.02)' }, to: { transform: 'scale(1.1)' } },
-        '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
-      }} />
+    <Box sx={{ position: 'absolute', inset: 0, ...driftSx(tile, strength) }}>
+      {previous && <Box component="img" src={previous.image_url} alt="" aria-hidden sx={imgSx} />}
+      <Box key={current.gallery_id} component="img" src={current.image_url} alt={`From the gallery ${current.name}`} decoding="async"
+        sx={{ ...imgSx, animation: 'mosaicIn 1.3s ease both', '@keyframes mosaicIn': { from: { opacity: 0 }, to: { opacity: 1 } },
+          '@media (prefers-reduced-motion: reduce)': { animation: 'none' } }} />
+    </Box>
   </Box>
 );
 
@@ -71,7 +85,7 @@ const MosaicBanner = ({ banner, slides }) => {
         '& > div': { borderRadius: spec.radius ? `${Math.min(spec.radius, 10)}px` : 0 },
       }}>
         {shown.map((slideIndex, tile) => (
-          <Tile key={AREA_NAMES[tile]} area={AREA_NAMES[tile]} current={slides[slideIndex]}
+          <Tile key={AREA_NAMES[tile]} area={AREA_NAMES[tile]} tile={tile} strength={zoomStrength(banner)} current={slides[slideIndex]}
             previous={prev[tile] !== null ? slides[prev[tile]] : null} />
         ))}
       </Box>

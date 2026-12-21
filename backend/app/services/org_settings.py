@@ -18,6 +18,8 @@ ASPECT_RATIOS = ('1x1', '4x5', '5x4', '9x16', '16x9')
 BANNER_STYLES = ('slideshow', 'kenburns', 'split', 'mosaic')
 BANNER_SOURCES = ('covers', 'featured', 'selected')
 BANNER_HEIGHTS = ('full', 'large', 'medium')
+# How much banner photos slowly zoom (Ken Burns, Split and Mosaic styles).
+BANNER_ZOOMS = ('off', 'subtle', 'standard')
 SECTION_IDS = ('featured', 'galleries', 'about', 'services', 'testimonials', 'contact')
 SOCIAL_KEYS = ('instagram', 'facebook', 'tiktok', 'youtube', 'x', 'linkedin', 'vimeo', 'website')
 HEX_COLOR = re.compile(r'^#[0-9a-fA-F]{6}$')
@@ -37,6 +39,7 @@ DEFAULT_SETTINGS = {
         'source': 'covers',
         'gallery_ids': [],
         'interval': 6,
+        'zoom': 'standard',
         'height': 'large',
         'heading': '',
         'subheading': '',
@@ -96,6 +99,7 @@ def _clean_banner(raw, base):
         'gallery_ids': [int(i) for i in ids if isinstance(i, int) and not isinstance(i, bool)][:24]
         if isinstance(ids, list) else base['gallery_ids'],
         'interval': _int(raw.get('interval'), 3, 20, base['interval']),
+        'zoom': _choice(raw.get('zoom'), BANNER_ZOOMS, base['zoom']),
         'height': _choice(raw.get('height'), BANNER_HEIGHTS, base['height']),
         'heading': _text(raw.get('heading', base['heading']), 200),
         'subheading': _text(raw.get('subheading', base['subheading']), 300),

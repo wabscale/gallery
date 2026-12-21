@@ -1,10 +1,10 @@
-import { useRef, useState } from 'react';
-import { Box, ButtonBase, IconButton, Drawer, Typography, useTheme, useMediaQuery } from '@mui/material';
+import { useState } from 'react';
+import { Box, ButtonBase, IconButton, Typography, useTheme, useMediaQuery } from '@mui/material';
 import { alpha } from '@mui/material/styles';
-import { MenuRounded, CloseRounded } from '@mui/icons-material';
+import { MenuRounded } from '@mui/icons-material';
 import { useSite } from '../SiteContext';
 import { navItems } from './sections';
-import { socialLinks } from './socialLinks';
+import MobileMenu from './MobileMenu';
 import { useScrolled } from './useScrolled';
 import { useSiteNav } from './useSiteNav';
 
@@ -68,43 +68,6 @@ const NavLink = ({ item, spec, onClick }) => (
   </ButtonBase>
 );
 
-// Navigates only after the drawer has finished closing: while it is open the
-// page scroll is locked, and mobile Safari drops a scroll started then.
-const MobileMenu = ({ open, onClose, items, spec, site, onNavigate }) => {
-  const socials = socialLinks(site.settings.social);
-  const pending = useRef(null);
-  const choose = (anchor) => { pending.current = anchor; onClose(); };
-  const afterClose = () => {
-    const anchor = pending.current;
-    pending.current = null;
-    if (anchor) onNavigate(anchor);
-  };
-  return (
-    <Drawer anchor="right" open={open} onClose={onClose} disableRestoreFocus
-      slotProps={{ transition: { onExited: afterClose }, paper: { sx: { width: 'min(86vw, 360px)', bgcolor: 'background.default', backgroundImage: 'none', p: 3, display: 'flex', flexDirection: 'column' } } }}>
-      <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 4 }}>
-        <IconButton onClick={onClose} aria-label="Close menu"><CloseRounded /></IconButton>
-      </Box>
-      <Box component="nav" aria-label="Site" sx={{ display: 'flex', flexDirection: 'column', gap: 1, flex: 1 }}>
-        {items.map((item) => (
-          <ButtonBase key={item.id} onClick={() => choose(item.anchor)}
-            sx={{ justifyContent: 'flex-start', py: 1.25, fontFamily: spec.headingFont, fontWeight: spec.headingWeight,
-              textTransform: spec.headingTransform, letterSpacing: spec.headingTracking, fontSize: spec.style === 'cinema' ? '2.4rem' : '1.9rem', lineHeight: 1.1 }}>
-            {item.label}
-          </ButtonBase>
-        ))}
-      </Box>
-      {socials.length > 0 && (
-        <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap', pt: 2, borderTop: '1px solid', borderColor: 'divider' }}>
-          {socials.map(({ key, label, href, Icon }) => (
-            <IconButton key={key} component="a" href={href} target="_blank" rel="noopener noreferrer" aria-label={label}><Icon fontSize="small" /></IconButton>
-          ))}
-        </Box>
-      )}
-    </Drawer>
-  );
-};
-
 const headerColors = (overlayActive, tone, theme) => {
   if (!overlayActive) return { color: theme.palette.text.primary };
   return tone === 'light' ? { color: '#fff', textShadow: '0 1px 12px rgba(0,0,0,0.35)' } : { color: theme.palette.text.primary };
@@ -115,7 +78,7 @@ const headerColors = (overlayActive, tone, theme) => {
 const SiteHeader = ({ overlay = false, tone = 'light' }) => {
   const theme = useTheme();
   const spec = theme.site;
-  const { site } = useSite();
+  const { site, link } = useSite();
   const { goToSection, goHome } = useSiteNav();
   const scrolled = useScrolled(overlay ? 48 : 8);
   const isDesktop = useMediaQuery(theme.breakpoints.up('md'), { noSsr: true });
@@ -145,12 +108,13 @@ const SiteHeader = ({ overlay = false, tone = 'light' }) => {
           <Box component="nav" aria-label="Site" sx={{ display: 'flex', alignItems: 'center', gap: { md: 3, lg: 4 } }}>
             {items.map((item) => <NavLink key={item.id} item={item} spec={spec} onClick={goToSection} />)}
           </Box>
-        ) : items.length > 0 && (
+        ) : (
           <IconButton onClick={() => setMenuOpen(true)} aria-label="Open menu" sx={{ color: 'inherit', mr: -1 }}><MenuRounded /></IconButton>
         )}
       </Box>
       {!isDesktop && (
-        <MobileMenu open={menuOpen} onClose={() => setMenuOpen(false)} items={items} spec={spec} site={site} onNavigate={goToSection} />
+        <MobileMenu open={menuOpen} onClose={() => setMenuOpen(false)} site={site} spec={spec} link={link}
+          onSection={goToSection} onHome={goHome} />
       )}
     </Box>
   );

@@ -183,6 +183,13 @@ export const orgAPI = {
   legalTemplates: () => api.get('/admin/legal-templates'),
 };
 
+// The order public galleries appear in on the landing page.
+export const landingOrderAPI = {
+  get: () => api.get('/admin/landing-order'),
+  save: (galleryIds) => api.put('/admin/landing-order', { gallery_ids: galleryIds }),
+  reset: () => api.delete('/admin/landing-order'),
+};
+
 // Organization-wide Google Drive sync: one watched folder, a private gallery per subfolder.
 export const driveSyncAPI = {
   get: () => api.get('/admin/drive-sync'),

@@ -15,6 +15,7 @@ const GalleryManager = lazy(() => import('./components/admin/GalleryManager'));
 const GalleryDetails = lazy(() => import('./components/admin/GalleryDetails'));
 const DriveSyncPage = lazy(() => import('./components/admin/drive/sync/DriveSyncPage'));
 const SiteEditor = lazy(() => import('./components/admin/site/SiteEditor'));
+const LandingOrderPage = lazy(() => import('./components/admin/landing/LandingOrderPage'));
 const Inquiries = lazy(() => import('./components/admin/inquiries/Inquiries'));
 const Team = lazy(() => import('./components/admin/team/Team'));
 const PlatformOverview = lazy(() => import('./components/admin/platform/PlatformOverview'));
@@ -116,6 +117,7 @@ function App() {
             <Route path="account" element={<AccountPage />} />
             <Route element={<RequireOrgAdmin />}>
               <Route path="site" element={<SiteEditor />} />
+              <Route path="landing-order" element={<LandingOrderPage />} />
             </Route>
             <Route path="settings" element={<Navigate to="/admin/site" replace />} />
             <Route path="users" element={<Navigate to="/admin/team" replace />} />

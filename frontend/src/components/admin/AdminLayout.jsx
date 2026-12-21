@@ -7,7 +7,7 @@ import {
 import { alpha } from '@mui/material/styles';
 import {
   SpaceDashboard, PhotoLibrary, Groups, Palette, Logout, LightMode, DarkMode, Menu as MenuIcon,
-  Inbox, Domain, ManageAccounts, History, UnfoldMore, Check, OpenInNew, Insights, Bolt, Dns, AddToDrive,
+  Inbox, Domain, ManageAccounts, History, UnfoldMore, Check, OpenInNew, Insights, Bolt, Dns, AddToDrive, ViewQuilt,
 } from '@mui/icons-material';
 import { useAuth } from '../../hooks/useAuth';
 import { useAdminOrg } from '../../hooks/useAdminOrg';
@@ -22,6 +22,7 @@ const ORG_NAV = [
   { label: 'Drive sync', path: '/admin/drive-sync', icon: <AddToDrive /> },
   { label: 'Inquiries', path: '/admin/inquiries', icon: <Inbox /> },
   { label: 'Site & branding', path: '/admin/site', icon: <Palette />, orgAdmin: true },
+  { label: 'Landing order', path: '/admin/landing-order', icon: <ViewQuilt />, orgAdmin: true },
   { label: 'Team', path: '/admin/team', icon: <Groups /> },
   { label: 'Activity', path: '/admin/activity', icon: <Bolt /> },
 ];

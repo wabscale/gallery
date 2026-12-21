@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Box, useTheme } from '@mui/material';
 import { bannerHeight, scrim, zoomStrength } from './bannerStyles';
+import MosaicTile from './MosaicTile';
 import { BannerCopy } from './BannerParts';
 import { useReducedMotion } from '../../layout/useScrolled';
 
@@ -41,56 +42,30 @@ const useMosaic = (count, intervalSeconds, reduced) => {
   return state;
 };
 
-const DRIFT_SECONDS = 22;
-const imgSx = { position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' };
-
-// The slow zoom runs on a layer that stays put when the tile swaps photos, so
-// a swap is a plain crossfade instead of the zoom snapping back. Tiles start
-// at different points of the cycle so they don't all breathe in unison.
-const driftSx = (tile, strength) => {
-  if (!strength) return {};
-  const name = `mosaicDrift-${Math.round(strength * 100)}`;
-  return {
-    animation: `${name} ${DRIFT_SECONDS}s ease-in-out infinite alternate`,
-    animationDelay: `${-(tile * DRIFT_SECONDS) / 2.5}s`,
-    [`@keyframes ${name}`]: { from: { transform: 'scale(1)' }, to: { transform: `scale(${1 + 0.08 * strength})` } },
-    '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
-  };
-};
-
-const Tile = ({ area, tile, current, previous, strength }) => (
-  <Box sx={{ gridArea: area, position: 'relative', overflow: 'hidden', bgcolor: '#111' }}>
-    <Box sx={{ position: 'absolute', inset: 0, ...driftSx(tile, strength) }}>
-      {previous && <Box component="img" src={previous.image_url} alt="" aria-hidden sx={imgSx} />}
-      <Box key={current.gallery_id} component="img" src={current.image_url} alt={`From the gallery ${current.name}`} decoding="async"
-        sx={{ ...imgSx, animation: 'mosaicIn 1.3s ease both', '@keyframes mosaicIn': { from: { opacity: 0 }, to: { opacity: 1 } },
-          '@media (prefers-reduced-motion: reduce)': { animation: 'none' } }} />
-    </Box>
-  </Box>
-);
-
-// Animated collage of gallery covers behind the banner copy.
+// Animated collage of gallery covers behind the banner copy. Each panel opens
+// its gallery; the hovered one rises above the darkening scrim like a spotlight.
 const MosaicBanner = ({ banner, slides }) => {
   const spec = useTheme().site;
   const reduced = useReducedMotion();
   const { shown, prev } = useMosaic(slides.length, banner.interval, reduced);
   const gap = spec.radius ? 6 : 3;
+  const radius = spec.radius ? `${Math.min(spec.radius, 10)}px` : 0;
 
   return (
     <Box component="section" aria-label="Featured work" sx={{ position: 'relative', overflow: 'hidden', ...bannerHeight(banner.height), bgcolor: 'background.default' }}>
-      <Box aria-hidden sx={{
+      <Box sx={{
         position: 'absolute', inset: 0, display: 'grid', gap: `${gap}px`,
         gridTemplateAreas: AREAS, gridTemplateColumns: { xs: '1fr 1fr', md: '2fr 1fr 1fr 1fr' },
         gridTemplateRows: { xs: '2fr 1fr 1fr', md: '1fr 1fr' },
-        '& > div': { borderRadius: spec.radius ? `${Math.min(spec.radius, 10)}px` : 0 },
       }}>
         {shown.map((slideIndex, tile) => (
-          <Tile key={AREA_NAMES[tile]} area={AREA_NAMES[tile]} tile={tile} strength={zoomStrength(banner)} current={slides[slideIndex]}
-            previous={prev[tile] !== null ? slides[prev[tile]] : null} />
+          <MosaicTile key={AREA_NAMES[tile]} area={AREA_NAMES[tile]} tile={tile} strength={zoomStrength(banner)} current={slides[slideIndex]}
+            previous={prev[tile] !== null ? slides[prev[tile]] : null} radius={radius} reduced={reduced} />
         ))}
       </Box>
-      <Box aria-hidden sx={{ position: 'absolute', inset: 0, background: scrim(banner.overlay) }} />
-      <Box sx={{ position: 'relative', zIndex: 1, height: '100%', maxWidth: 1440, mx: 'auto', px: { xs: 2.5, md: 5 },
+      <Box aria-hidden sx={{ position: 'absolute', inset: 0, background: scrim(banner.overlay), pointerEvents: 'none' }} />
+      {/* Clicks pass through the copy to the panel behind it, except on its own links and buttons. */}
+      <Box sx={{ position: 'relative', zIndex: 3, pointerEvents: 'none', '& a, & button': { pointerEvents: 'auto' }, height: '100%', maxWidth: 1440, mx: 'auto', px: { xs: 2.5, md: 5 },
         pt: { xs: 12, md: 14 }, pb: { xs: 8, md: 10 }, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end' }}>
         <BannerCopy banner={banner} />
       </Box>

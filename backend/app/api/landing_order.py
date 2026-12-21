@@ -6,6 +6,9 @@ from app.services.gallery_access import landing_order
 from app.services.tenancy import admin_org
 from app.utils.decorators import org_admin_required, audit_log
 
+# Matches MAX_FEATURED in the public FeaturedSection.
+MAX_FEATURED = 5
+
 bp = Blueprint('landing_order', __name__, url_prefix='/api/admin/landing-order')
 
 
@@ -21,6 +24,7 @@ def _card(g):
         'cover_image_id': g.cover_image_id,
         'image_count': g.image_count,
         'landing_position': g.landing_position,
+        'featured_position': g.featured_position,
     }
 
 
@@ -42,6 +46,19 @@ def _ordered_ids(data, org):
     owned = {g.id for g in Gallery.query.filter_by(organization_id=org.id).with_entities(Gallery.id)}
     if not set(ids) <= owned:
         return None, 'Unknown gallery in gallery_ids'
+    return ids, None
+
+
+def _featured_ids(data, org):
+    """Like _ordered_ids, limited to public galleries and the Featured section's size."""
+    ids, error = _ordered_ids(data, org)
+    if error:
+        return None, error
+    if len(ids) > MAX_FEATURED:
+        return None, f'The Featured section shows at most {MAX_FEATURED} galleries'
+    public = {g.id for g in Gallery.query.filter_by(organization_id=org.id, is_public=True).with_entities(Gallery.id)}
+    if not set(ids) <= public:
+        return None, 'Only public galleries can be featured'
     return ids, None
 
 
@@ -79,4 +96,23 @@ def set_landing_order():
 def reset_landing_order():
     org = admin_org()
     _set_positions(org, None)
+    return jsonify(_payload(org)), 200
+
+
+@bp.route('/featured', methods=['PUT'])
+@org_admin_required
+@audit_log('reorder_featured', 'organization')
+def set_featured_order():
+    """The listed public galleries become the Featured section, in this order; other public ones are unfeatured."""
+    org = admin_org()
+    ids, error = _featured_ids(request.get_json(silent=True) or {}, org)
+    if error:
+        return jsonify({'error': error}), 400
+    Gallery.query.filter_by(organization_id=org.id, is_public=True).update({
+        'is_featured': Gallery.id.in_(ids) if ids else False,
+        'featured_position': case({gallery_id: i for i, gallery_id in enumerate(ids)}, value=Gallery.id, else_=None)
+        if ids else None,
+        'updated_at': Gallery.updated_at,
+    }, synchronize_session=False)
+    db.session.commit()
     return jsonify(_payload(org)), 200

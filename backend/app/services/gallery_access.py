@@ -17,6 +17,12 @@ def landing_order(query):
                           Gallery.id.desc())
 
 
+def featured_order(query):
+    """Featured galleries in their chosen Featured-section order; unplaced ones follow in landing order."""
+    return landing_order(query.filter(Gallery.is_featured.is_(True))
+                         .order_by(Gallery.featured_position.is_(None), Gallery.featured_position))
+
+
 def image_sort_order(sort_setting):
     sort_map = {
         'name_asc': Image.original_filename.asc(),
@@ -144,6 +150,7 @@ def public_gallery_card(g):
         'description': g.description,
         'category': g.category,
         'is_featured': g.is_featured,
+        'featured_position': g.featured_position,
         'image_count': g.image_count,
         'hover_animation': g.hover_animation,
         'cover_image_id': g.cover_image_id,

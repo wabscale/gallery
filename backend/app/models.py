@@ -176,6 +176,8 @@ class Gallery(db.Model):
     cover_image_id = db.Column(db.Integer, nullable=True)
     # Place on the public landing page; NULL galleries follow, newest first.
     landing_position = db.Column(db.Integer, nullable=True)
+    # Order within the landing page's Featured section (featured galleries only).
+    featured_position = db.Column(db.Integer, nullable=True)
     owner_id = db.Column(db.Integer, db.ForeignKey('admins.id'), nullable=False)
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)

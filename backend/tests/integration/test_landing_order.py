@@ -88,3 +88,35 @@ def test_editors_cannot_reorder(app, client):
     assert client.put('/api/admin/landing-order', json={'gallery_ids': [ids['First']]}).status_code == 403
     client.post('/api/auth/logout')
     assert client.get('/api/admin/landing-order').status_code in (401, 403)
+
+
+def test_featured_order_is_separate_from_landing_order(app, client):
+    ids = _setup(app)
+    login(client, 'alice')
+    with app.app_context():
+        db.session.get(Gallery, ids['Second']).is_featured = True
+        db.session.commit()
+    response = client.put('/api/admin/landing-order/featured', json={'gallery_ids': [ids['First'], ids['Third']]})
+    assert response.status_code == 200, response.json
+    public = client.get('/api/galleries', headers=ACME).json
+    featured = sorted((g for g in public if g['is_featured']), key=lambda g: g['featured_position'])
+    assert [g['name'] for g in featured] == ['First', 'Third']  # Second was unfeatured
+    assert [g['name'] for g in public] == ['Third', 'Second', 'First']  # grid order untouched
+    assert client.put('/api/admin/landing-order/featured', json={'gallery_ids': []}).status_code == 200
+    assert not any(g['is_featured'] for g in client.get('/api/galleries', headers=ACME).json)
+
+
+def test_featured_order_rejects_private_and_too_many(app, client):
+    ids = _setup(app)
+    login(client, 'alice')
+    put = lambda body: client.put('/api/admin/landing-order/featured', json=body)
+    assert put({'gallery_ids': [ids['Private']]}).status_code == 400
+    assert put({'gallery_ids': [ids['Foreign']]}).status_code == 400
+    with app.app_context():
+        acme = Organization.query.filter_by(slug='acme').one()
+        from app.models import Admin
+        owner = Admin.query.filter_by(username='alice').one()
+        extra = [make_gallery(acme, owner, f'Extra {i}', is_public=True).id for i in range(3)]
+    assert put({'gallery_ids': [ids['First'], ids['Second'], ids['Third'], *extra]}).status_code == 400
+    login(client, 'eddie')
+    assert put({'gallery_ids': []}).status_code == 403

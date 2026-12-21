@@ -8,6 +8,7 @@ from app.services.site_icons import ICON_SIZES, icon_path, icon_urls
 from app.services.site_meta import legal_payload, manifest_url
 from app.services.analytics import record_view, external_referrer
 from app.services.org_settings import resolve_settings
+from app.services.gallery_access import featured_order
 from app.services.tenancy import (
     require_public_org, public_org, asset_url, org_asset_path, public_site_url, ASSET_KINDS,
 )
@@ -40,7 +41,7 @@ def banner_slides(org, banner):
         by_id = {g.id: g for g in query.filter(Gallery.id.in_(banner['gallery_ids'])).all()}
         galleries = [by_id[i] for i in banner['gallery_ids'] if i in by_id]
     elif banner['source'] == 'featured':
-        galleries = query.filter(Gallery.is_featured.is_(True)).order_by(Gallery.created_at.desc()).all()
+        galleries = featured_order(query).all()
     else:
         galleries = query.order_by(Gallery.created_at.desc()).all()
     return [_slide(g) for g in galleries[:MAX_SLIDES]]

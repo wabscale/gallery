@@ -3,14 +3,15 @@ import { Box, Grid, Button, TextField, MenuItem, Typography, ButtonBase, Tooltip
 import { alpha } from '@mui/material/styles';
 import {
   BrandingWatermark, TextFields, Image as ImageIcon, CropFree, GridOn, ControlCamera,
-  Opacity, Refresh, CloudUpload, DeleteOutline, Palette
+  Opacity, CloudUpload, DeleteOutline, Palette
 } from '@mui/icons-material';
 import { imagesAPI } from '../../../services/api';
 import { EmptyState, ListShell } from '../common/DataList';
 import { SectionCard, SwitchRow, DebouncedTextField, FieldLabel, OptionTiles, SliderField } from './fields';
 import PositionPicker from './PositionPicker';
 import WatermarkPreview from './WatermarkPreview';
-import { RegenerateWatermarksDialog } from './BatchJobDialog';
+import RebuildDialog from './rebuild/RebuildDialog';
+import RebuildNotice from './rebuild/RebuildNotice';
 
 const FONT_OPTIONS = [
   { value: 'dejavu_sans', label: 'DejaVu Sans' },
@@ -169,14 +170,12 @@ const OutputCard = ({ gallery, onChange }) => {
           hint="Lower quality reduces file size and discourages downloading" />
         {images.length > 0 && (
           <Box sx={{ pt: 2, borderTop: '1px solid', borderColor: 'divider' }}>
-            <Typography variant="body2" color="text.secondary" mb={1.5}>
-              Photos already watermarked keep the old settings until regenerated.
-            </Typography>
-            <Button variant="contained" startIcon={<Refresh />} onClick={() => setRegenOpen(true)}>Regenerate watermarks</Button>
+            <RebuildNotice galleryId={gallery.id} onRebuild={() => setRegenOpen(true)}
+              idleText="Watermark changes are applied to existing photos automatically." />
           </Box>
         )}
       </Box>
-      <RegenerateWatermarksDialog open={regenOpen} onClose={() => setRegenOpen(false)} galleryId={gallery.id} images={images} />
+      <RebuildDialog open={regenOpen} what="watermarks" onClose={() => setRegenOpen(false)} gallery={gallery} />
     </SectionCard>
   );
 };

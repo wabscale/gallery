@@ -19,7 +19,7 @@ const statusOf = (run) => {
 };
 
 // Overall progress; a light sheen sweeps across while the run is live.
-const OverallBar = ({ value, live, color }) => (
+export const OverallBar = ({ value, live, color }) => (
   <Box role="progressbar" aria-valuenow={Math.round(value)} aria-valuemin={0} aria-valuemax={100} aria-label="Overall progress"
     sx={{ position: 'relative', height: 6, borderRadius: 3, overflow: 'hidden', bgcolor: 'action.hover' }}>
     <Box sx={(t) => ({

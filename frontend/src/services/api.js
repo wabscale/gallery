@@ -124,7 +124,8 @@ export const galleriesAPI = {
   update: (id, data) => api.put(`/admin/galleries/${id}`, data),
   delete: (id) => api.delete(`/admin/galleries/${id}`),
   getAccessLogs: (id, page = 1, perPage = 50) => api.get(`/admin/galleries/${id}/access-logs`, { params: { page, per_page: perPage } }),
-  clearCache: (id, type) => api.post(`/admin/galleries/${id}/clear-cache`, { type }),
+  // Rebuild cached copies in the background; what: thumbnails | watermarks | all. Returns the job.
+  regenerate: (id, what) => api.post(`/admin/galleries/${id}/regenerate`, { what }),
   moveToOrganization: (id, organizationId) => api.post(`/admin/galleries/${id}/move`, { organization_id: organizationId }),
   // Google Drive folder imports
   drivePreview: (url) => api.post('/admin/galleries/drive-preview', { url }),
@@ -156,13 +157,12 @@ export const imagesAPI = {
   upload: (galleryId, file, onProgress) => upload(`/admin/galleries/${galleryId}/images`, file, onProgress),
   delete: (id) => api.delete(`/admin/images/${id}`),
   deleteAll: (galleryId) => api.delete(`/admin/galleries/${galleryId}/images`),
-  regenerateThumbnail: (galleryId, imageId) => api.post(`/admin/galleries/${galleryId}/regenerate-thumbnail/${imageId}`),
-  regenerateWatermark: (galleryId, imageId) => api.post(`/admin/galleries/${galleryId}/regenerate-watermark/${imageId}`),
   uploadWatermarkImage: (galleryId, file) => upload(`/admin/galleries/${galleryId}/watermark-image`, file),
   deleteWatermarkImage: (galleryId) => api.delete(`/admin/galleries/${galleryId}/watermark-image`),
   updateVisibility: (id, isHidden) => api.put(`/admin/images/${id}/visibility`, { is_hidden: isHidden }),
   setAllVisibility: (galleryId, isHidden) => api.put(`/admin/galleries/${galleryId}/images/visibility`, { is_hidden: isHidden }),
-  updateOrder: (id, order) => api.put(`/admin/images/${id}/order`, { order }),
+  // Saves a custom arrangement and switches the gallery's sort to 'custom'.
+  saveOrder: (galleryId, imageIds) => api.put(`/admin/galleries/${galleryId}/images/order`, { image_ids: imageIds }),
 };
 
 export const downloadsAPI = {

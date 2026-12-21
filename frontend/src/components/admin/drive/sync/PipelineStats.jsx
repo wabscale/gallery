@@ -3,7 +3,7 @@ import { alpha } from '@mui/material/styles';
 import { CreateNewFolderOutlined, PhotoLibraryOutlined, ErrorOutline, VisibilityOffOutlined } from '@mui/icons-material';
 import { useCountUp } from './pipelineHooks';
 
-const Stat = ({ icon, label, value, of, color = 'primary', muted }) => {
+export const Stat = ({ icon, label, value, of, color = 'primary', muted }) => {
   const shown = useCountUp(value);
   const total = useCountUp(of ?? 0);
   return (

@@ -2,14 +2,16 @@ import { useState, useEffect, memo } from 'react';
 import { Box, Grid, TextField, MenuItem, InputAdornment, IconButton, Tooltip, Button, Autocomplete } from '@mui/material';
 import {
   Edit, Groups, Tune, Shield, Download, Build, ContentCopy, Public, AlternateEmail,
-  PhotoSizeSelectLarge, Gradient, AutoStories, BlurOn, CleaningServices, Refresh, Insights, ArrowForward,
+  PhotoSizeSelectLarge, Gradient, AutoStories, BlurOn, BrandingWatermark, Refresh, Insights, ArrowForward,
   Style, Star, LockOpen,
 } from '@mui/icons-material';
 import { SITE_THEMES } from '../../../site/themes';
 import { galleriesAPI } from '../../../services/api';
 import CreditsEditor from './CreditsEditor';
 import MoveGalleryCard from './MoveGalleryCard';
-import { RegenerateThumbnailsDialog } from './BatchJobDialog';
+import RebuildDialog from './rebuild/RebuildDialog';
+import RebuildNotice from './rebuild/RebuildNotice';
+import SortField from './arrange/SortField';
 import { SectionCard, SwitchRow, DebouncedTextField, FieldLabel, OptionTiles, SliderField } from './fields';
 
 const RatioShape = ({ w, h }) => {
@@ -38,6 +40,7 @@ const SORT_OPTIONS = [
   { value: 'modified_desc', label: 'Modified (new)' },
   { value: 'upload_asc', label: 'Uploaded (old)' },
   { value: 'upload_desc', label: 'Uploaded (new)' },
+  { value: 'custom', label: 'Custom (drag to arrange)' },
 ];
 
 const GeneralCard = ({ gallery, onChange, onCopyLink }) => (
@@ -137,7 +140,7 @@ const PresentationCard = ({ gallery, onChange }) => (
   </SectionCard>
 );
 
-const DisplayCard = ({ gallery, onChange }) => (
+const DisplayCard = ({ gallery, onChange, onArrange }) => (
   <SectionCard icon={<Tune />} title="Display" subtitle="How photos appear on the public page">
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
       <Box>
@@ -150,15 +153,11 @@ const DisplayCard = ({ gallery, onChange }) => (
       </Box>
       <Grid container spacing={{ xs: 3, sm: 2 }} alignItems="flex-start">
         <Grid size={{ xs: 12, sm: 6 }}>
-          <FieldLabel>Sort order</FieldLabel>
-          <TextField select fullWidth size="small" value={gallery.image_sort || 'name_asc'} onChange={(e) => onChange('image_sort', e.target.value)}
-            slotProps={{ htmlInput: { 'aria-label': 'Sort order' } }}>
-            {SORT_OPTIONS.map((o) => <MenuItem key={o.value} value={o.value}>{o.label}</MenuItem>)}
-          </TextField>
+          <SortField gallery={gallery} options={SORT_OPTIONS} onChange={onChange} onArrange={onArrange} />
         </Grid>
         <Grid size={{ xs: 12, sm: 6 }}>
           <SliderField label="Thumbnail quality" value={gallery.thumbnail_quality ?? 85} min={1} max={100}
-            onChange={(_, v) => onChange('thumbnail_quality', v)} />
+            onChange={(_, v) => onChange('thumbnail_quality', v)} hint="Existing thumbnails are rebuilt automatically" />
         </Grid>
       </Grid>
     </Box>
@@ -203,55 +202,38 @@ const DeliveryCard = ({ gallery, onChange }) => (
   </SectionCard>
 );
 
-const ClearCacheButton = ({ galleryId, type, label, onError, onToast }) => {
-  const [loading, setLoading] = useState(false);
-
-  const handleClear = async () => {
-    setLoading(true);
-    try {
-      await galleriesAPI.clearCache(galleryId, type);
-      onToast(`${label} cleared`);
-    } catch {
-      onError(`Failed to clear ${label.toLowerCase()}`);
-    } finally {
-      setLoading(false);
-    }
-  };
-
+const MaintenanceCard = ({ gallery }) => {
+  const [dialog, setDialog] = useState(null);
+  const hasPhotos = (gallery.images || []).length > 0;
   return (
-    <Button variant="outlined" startIcon={<CleaningServices />} onClick={handleClear} disabled={loading} fullWidth sx={{ justifyContent: 'flex-start' }}>
-      {loading ? 'Clearing...' : `Clear ${label.toLowerCase()}`}
-    </Button>
-  );
-};
-
-const MaintenanceCard = ({ gallery, onError, onToast }) => {
-  const [regenOpen, setRegenOpen] = useState(false);
-  const images = gallery.images || [];
-  return (
-    <SectionCard icon={<Build />} title="Maintenance" subtitle="Rebuild cached files after changing settings">
-      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-        <ClearCacheButton galleryId={gallery.id} type="thumbnails" label="Thumbnail cache" onError={onError} onToast={onToast} />
-        <ClearCacheButton galleryId={gallery.id} type="watermarks" label="Watermark cache" onError={onError} onToast={onToast} />
-        {images.length > 0 && (
-          <Button variant="outlined" startIcon={<Refresh />} onClick={() => setRegenOpen(true)} fullWidth sx={{ justifyContent: 'flex-start' }}>
-            Regenerate thumbnails
-          </Button>
+    <SectionCard icon={<Build />} title="Maintenance" subtitle="Cached thumbnails and watermarked copies">
+      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+        <RebuildNotice galleryId={gallery.id}
+          idleText="Changing thumbnail quality or watermarks rebuilds existing photos automatically." />
+        {hasPhotos && (
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+            <Button variant="outlined" startIcon={<Refresh />} onClick={() => setDialog('thumbnails')} fullWidth
+              sx={{ justifyContent: 'flex-start' }}>Rebuild thumbnails</Button>
+            {gallery.watermark_enabled && (
+              <Button variant="outlined" startIcon={<BrandingWatermark />} onClick={() => setDialog('watermarks')} fullWidth
+                sx={{ justifyContent: 'flex-start' }}>Rebuild watermarks</Button>
+            )}
+          </Box>
         )}
       </Box>
-      <RegenerateThumbnailsDialog open={regenOpen} onClose={() => setRegenOpen(false)} galleryId={gallery.id} images={images} />
+      <RebuildDialog open={!!dialog} what={dialog || 'thumbnails'} onClose={() => setDialog(null)} gallery={gallery} />
     </SectionCard>
   );
 };
 
-const SettingsPanel = memo(({ gallery, onChange, onCopyLink, onError, onToast, onOpenActivity }) => (
+const SettingsPanel = memo(({ gallery, onChange, onCopyLink, onError, onToast, onOpenActivity, onArrange }) => (
   <Grid container spacing={{ xs: 2, sm: 2.5 }}>
     <Grid size={{ xs: 12, md: 7 }} sx={{ display: 'flex', flexDirection: 'column', gap: { xs: 2, sm: 2.5 } }}>
       <GeneralCard gallery={gallery} onChange={onChange} onCopyLink={onCopyLink} />
       <SectionCard icon={<Groups />} title="Credits" subtitle="People who worked on this gallery">
         <CreditsEditor credits={gallery.credits || []} onChange={(v) => onChange('credits', v)} />
       </SectionCard>
-      <DisplayCard gallery={gallery} onChange={onChange} />
+      <DisplayCard gallery={gallery} onChange={onChange} onArrange={onArrange} />
     </Grid>
     <Grid size={{ xs: 12, md: 5 }} sx={{ display: 'flex', flexDirection: 'column', gap: { xs: 2, sm: 2.5 } }}>
       <PresentationCard gallery={gallery} onChange={onChange} />

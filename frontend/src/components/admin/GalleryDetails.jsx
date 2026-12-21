@@ -1,18 +1,23 @@
-import { useCallback } from 'react';
+import { useCallback, lazy, Suspense } from 'react';
 import { useParams, useSearchParams, useNavigate } from 'react-router';
 import { Container, Alert, Snackbar, Tabs, Tab, Box, Skeleton, Button } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import { PhotoLibrary, Tune, BrandingWatermark, Insights, SearchOff, ArrowBack, Favorite } from '@mui/icons-material';
 import { ListShell, EmptyState } from './common/DataList';
 import { useGalleryEditor } from './details/useGalleryEditor';
+import { useRefreshJobsAfterSave } from './details/rebuild/galleryJobs';
 import DetailsHeader from './details/DetailsHeader';
 import PhotosPanel from './details/PhotosPanel';
 import SettingsPanel from './details/SettingsPanel';
 import WatermarkPanel from './details/WatermarkPanel';
+import { withSavedOrder } from './details/arrange/presets';
 import ActivityPanel from './activity/ActivityPanel';
 import ProofingPanel from './details/proofing/ProofingPanel';
 import { useProofing } from './details/proofing/useProofing';
 import { useIsMobile } from '../../hooks/useIsMobile';
+
+// Drag and drop is only loaded once someone starts arranging.
+const ArrangeView = lazy(() => import('./details/arrange/ArrangeView'));
 
 const TABS = ['photos', 'settings', 'proofing', 'watermark', 'activity'];
 
@@ -122,15 +127,34 @@ const NotFound = () => {
 const GalleryDetails = () => {
   const { id } = useParams();
   const editor = useGalleryEditor(id);
+  useRefreshJobsAfterSave(id, editor.saveState);
   const { gallery, loading, error, setError, toast, setToast } = editor;
   const [params, setParams] = useSearchParams();
   const tab = TABS.includes(params.get('tab')) ? params.get('tab') : 'photos';
-  const setTab = (value) => setParams({ tab: value }, { replace: true });
-  const openActivity = useCallback(() => setParams({ tab: 'activity' }, { replace: true }), [setParams]);
+  // Other params (like arrange) survive a tab switch, so an unsaved arrangement does too.
+  const setTab = useCallback((value) => setParams((prev) => {
+    const next = new URLSearchParams(prev);
+    next.set('tab', value);
+    return next;
+  }, { replace: true }), [setParams]);
+  const openActivity = useCallback(() => setTab('activity'), [setTab]);
+  const arranging = params.get('arrange') === '1';
+  const setArranging = useCallback((on) => setParams((prev) => {
+    const next = new URLSearchParams(prev);
+    if (on) next.set('tab', 'photos');
+    if (on) next.set('arrange', '1'); else next.delete('arrange');
+    return next;
+  }, { replace: true }), [setParams]);
+  const startArranging = useCallback(() => setArranging(true), [setArranging]);
   const enableTracking = () => editor.handleChange('collect_emails', true);
   const proofing = useProofing(id, tab === 'proofing');
   const { setGallery } = editor;
   const patchGallery = useCallback((fields) => setGallery((prev) => ({ ...prev, ...fields })), [setGallery]);
+  const orderSaved = useCallback((ids) => {
+    setGallery((prev) => withSavedOrder(prev, ids));
+    setArranging(false);
+    setToast('Photo order saved');
+  }, [setGallery, setArranging, setToast]);
 
   return (
     <Container maxWidth="xl" sx={{ py: { xs: 2.5, sm: 4 } }}>
@@ -142,7 +166,7 @@ const GalleryDetails = () => {
           <DetailsHeader gallery={gallery} saveState={editor.saveState} onCopyLink={editor.copyLink} />
           <EditorTabs tab={tab} onTab={setTab} gallery={gallery} submittedCount={proofing.submittedCount} />
           {/* Panels stay mounted so uploads and pending debounced edits survive tab switches */}
-          <TabPanel active={tab === 'photos'}>
+          <TabPanel active={tab === 'photos' && !arranging}>
             <PhotosPanel
               gallery={gallery}
               onUploadComplete={editor.refreshGallery}
@@ -151,11 +175,21 @@ const GalleryDetails = () => {
               onSetAllVisibility={editor.setAllVisibility}
               onDeleteImage={editor.deleteImage}
               onDeleteAll={editor.deleteAllImages}
+              onArrange={startArranging}
             />
+          </TabPanel>
+          {/* Mounted while arranging, even on other tabs, so the draft is not lost */}
+          <TabPanel active={tab === 'photos' && arranging}>
+            {arranging && (
+              <Suspense fallback={<Skeleton variant="rounded" height={320} />}>
+                <ArrangeView gallery={gallery} active={tab === 'photos'} onSaved={orderSaved}
+                  onExit={() => setArranging(false)} onError={setError} />
+              </Suspense>
+            )}
           </TabPanel>
           <TabPanel active={tab === 'settings'}>
             <SettingsPanel gallery={gallery} onChange={editor.handleChange} onCopyLink={editor.copyLink} onError={setError} onToast={setToast}
-              onOpenActivity={openActivity} />
+              onOpenActivity={openActivity} onArrange={startArranging} />
           </TabPanel>
           <TabPanel active={tab === 'proofing'}>
             <ProofingPanel gallery={gallery} proofing={proofing} onChange={editor.handleChange} onPatch={patchGallery}

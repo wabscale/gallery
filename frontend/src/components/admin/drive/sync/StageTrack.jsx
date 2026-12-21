@@ -30,7 +30,7 @@ const nodeSx = (state) => (t) => {
 const StageIcon = ({ stage }) => {
   if (stage.state === 'done') return <Check />;
   if (stage.state === 'error') return <PriorityHigh />;
-  return ICONS[stage.key];
+  return stage.icon || ICONS[stage.key];
 };
 
 // The line between two nodes; fills with the progress of the stage it leaves.
@@ -66,8 +66,9 @@ const StageNode = ({ stage }) => (
 );
 
 // Scan -> Create galleries -> Import photos -> Ready. Horizontal from sm up, vertical on phones.
-const StageTrack = ({ stages }) => (
-  <Box role="list" aria-label="Sync stages"
+// Other pipelines pass their own stages, each with an `icon`.
+const StageTrack = ({ stages, label = 'Sync stages' }) => (
+  <Box role="list" aria-label={label}
     sx={{ display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, alignItems: { xs: 'stretch', sm: 'flex-start' } }}>
     {stages.map((stage, i) => (
       <Box key={stage.key} role="listitem" aria-current={stage.state === 'active' ? 'step' : undefined}

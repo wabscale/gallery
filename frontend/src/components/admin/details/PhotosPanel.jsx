@@ -11,7 +11,7 @@ import ImportDriveDialog from '../drive/ImportDriveDialog';
 import { DriveMark } from '../drive/DriveFolderField';
 import PhotoToolbar from './PhotoToolbar';
 import { DeleteImageDialog, DeleteAllDialog } from './ConfirmDialogs';
-import { RegenerateThumbnailsDialog, RegenerateWatermarksDialog } from './BatchJobDialog';
+import RebuildDialog from './rebuild/RebuildDialog';
 
 const DENSITY_KEY = 'adminPhotoDensity';
 
@@ -79,12 +79,12 @@ const PanelDialogs = ({ gallery, images, dialog, onCloseDialog, deleteTarget, on
   <>
     <DeleteImageDialog image={deleteTarget} galleryId={gallery.id} onClose={onCloseDelete} onConfirm={onDeleteImage} />
     <DeleteAllDialog open={dialog === 'deleteAll'} count={images.length} onClose={onCloseDialog} onConfirm={onDeleteAll} />
-    <RegenerateThumbnailsDialog open={dialog === 'thumbnails'} onClose={onCloseDialog} galleryId={gallery.id} images={images} />
-    <RegenerateWatermarksDialog open={dialog === 'watermarks'} onClose={onCloseDialog} galleryId={gallery.id} images={images} />
+    <RebuildDialog open={dialog === 'thumbnails' || dialog === 'watermarks'} what={dialog === 'watermarks' ? 'watermarks' : 'thumbnails'}
+      onClose={onCloseDialog} gallery={gallery} />
   </>
 );
 
-const PhotosPanel = ({ gallery, onUploadComplete, onSetCover, onToggleVisibility, onSetAllVisibility, onDeleteImage, onDeleteAll }) => {
+const PhotosPanel = ({ gallery, onUploadComplete, onSetCover, onToggleVisibility, onSetAllVisibility, onDeleteImage, onDeleteAll, onArrange }) => {
   const images = gallery.images || [];
   const isTouch = useIsTouch();
   const [search, setSearch] = useState('');
@@ -133,6 +133,7 @@ const PhotosPanel = ({ gallery, onUploadComplete, onSetCover, onToggleVisibility
           density={density} onDensity={setDensity}
           watermarkEnabled={gallery.watermark_enabled}
           onAction={setDialog}
+          onArrange={onArrange}
           onSetAllVisibility={onSetAllVisibility}
         />
       )}

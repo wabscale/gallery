@@ -8,6 +8,7 @@ import {
   Search, Close, GridView, Apps, MoreVert, Refresh, BrandingWatermark, DeleteSweep, Visibility, VisibilityOff
 } from '@mui/icons-material';
 import { useIsMobile } from '../../../hooks/useIsMobile';
+import { ArrangeButton, ArrangeMenuItem } from './arrange/ArrangeButton';
 
 const toggleSx = {
   '& .MuiToggleButton-root': {
@@ -49,7 +50,7 @@ const SearchField = ({ value, onChange }) => (
   />
 );
 
-const BulkActionsMenu = ({ watermarkEnabled, onAction, counts, onSetAllVisibility }) => {
+const BulkActionsMenu = ({ watermarkEnabled, onAction, counts, onSetAllVisibility, onArrange }) => {
   const isMobile = useIsMobile();
   const [anchor, setAnchor] = useState(null);
   const run = (action) => () => {
@@ -73,6 +74,7 @@ const BulkActionsMenu = ({ watermarkEnabled, onAction, counts, onSetAllVisibilit
         </Button>
       )}
       <Menu anchorEl={anchor} open={!!anchor} onClose={() => setAnchor(null)} anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }} transformOrigin={{ vertical: 'top', horizontal: 'right' }}>
+        {isMobile && onArrange && <ArrangeMenuItem onClick={() => { setAnchor(null); onArrange(); }} />}
         <MenuItem onClick={run('thumbnails')}>
           <ListItemIcon><Refresh fontSize="small" /></ListItemIcon>
           <ListItemText>Regenerate thumbnails</ListItemText>
@@ -127,7 +129,7 @@ const HideAllButton = ({ counts, onSetAllVisibility }) => {
 
 // Phones: search, density and actions on the first line, filter below.
 // Wider screens: everything on one line.
-const PhotoToolbar = ({ search, onSearch, filter, onFilter, counts, density, onDensity, watermarkEnabled, onAction, onSetAllVisibility }) => (
+const PhotoToolbar = ({ search, onSearch, filter, onFilter, counts, density, onDensity, watermarkEnabled, onAction, onSetAllVisibility, onArrange }) => (
   <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1.5 }}>
     <SearchField value={search} onChange={onSearch} />
     <ToggleButtonGroup
@@ -160,8 +162,9 @@ const PhotoToolbar = ({ search, onSearch, filter, onFilter, counts, density, onD
         <Tooltip title="Small tiles"><Apps fontSize="small" /></Tooltip>
       </ToggleButton>
     </ToggleButtonGroup>
+    {onArrange && <ArrangeButton onClick={onArrange} />}
     <HideAllButton counts={counts} onSetAllVisibility={onSetAllVisibility} />
-    <BulkActionsMenu watermarkEnabled={watermarkEnabled} onAction={onAction} counts={counts} onSetAllVisibility={onSetAllVisibility} />
+    <BulkActionsMenu watermarkEnabled={watermarkEnabled} onAction={onAction} counts={counts} onSetAllVisibility={onSetAllVisibility} onArrange={onArrange} />
   </Box>
 );
 

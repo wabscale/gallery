@@ -1,5 +1,6 @@
 import { useState, useEffect, createContext, useContext, lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, Outlet } from 'react-router';
+import ScrollManager from './components/ScrollManager';
 import { ThemeProvider, CssBaseline, Box, CircularProgress } from '@mui/material';
 import { AuthProvider, useAuth } from './hooks/useAuth';
 import { AdminOrgProvider } from './hooks/useAdminOrg';
@@ -102,6 +103,7 @@ const RequireOrgAdmin = () => {
 function App() {
   return (
     <BrowserRouter>
+      <ScrollManager />
       <Routes>
         <Route path="/admin" element={<AdminRoot />}>
           <Route path="login" element={<Login />} />

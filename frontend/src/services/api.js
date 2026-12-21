@@ -188,6 +188,7 @@ export const landingOrderAPI = {
   get: () => api.get('/admin/landing-order'),
   save: (galleryIds) => api.put('/admin/landing-order', { gallery_ids: galleryIds }),
   reset: () => api.delete('/admin/landing-order'),
+  saveFeatured: (galleryIds) => api.put('/admin/landing-order/featured', { gallery_ids: galleryIds }),
 };
 
 // Organization-wide Google Drive sync: one watched folder, a private gallery per subfolder.

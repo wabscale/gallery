@@ -12,6 +12,8 @@ import { PageHeader } from '../common/DataList';
 import { SectionCard } from '../drive/sync/shared';
 import { useLandingOrder } from './useLandingOrder';
 import SortableGalleryList from './SortableGalleryList';
+import FeaturedOrder, { FeatureToggle } from './FeaturedOrder';
+import { MAX_FEATURED } from './useLandingOrder';
 import { OrderPreview, HiddenGalleries } from './SidePanels';
 
 const LoadingState = () => (
@@ -38,10 +40,10 @@ const SaveBar = ({ open, busy, onSave, onDiscard }) => (
       display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap',
       border: '1px solid', borderColor: (t) => alpha(t.palette.primary.main, 0.4), backdropFilter: 'blur(10px)',
     }}>
-      <Typography variant="body2" fontWeight={600} sx={{ flex: 1, minWidth: 160 }}>You have unsaved changes to the order</Typography>
+      <Typography variant="body2" fontWeight={600} sx={{ flex: 1, minWidth: 160 }}>You have unsaved changes</Typography>
       <Button onClick={onDiscard} disabled={!!busy} color="inherit">Discard</Button>
       <Button variant="contained" startIcon={<Save />} onClick={onSave} loading={busy === 'save'} disabled={!!busy && busy !== 'save'}>
-        Save order
+        Save
       </Button>
     </Paper>
   </Slide>
@@ -49,10 +51,10 @@ const SaveBar = ({ open, busy, onSave, onDiscard }) => (
 
 const ResetDialog = ({ open, onClose, onConfirm }) => (
   <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth>
-    <DialogTitle>Reset to default order?</DialogTitle>
+    <DialogTitle>Reset the grid order?</DialogTitle>
     <DialogContent>
       <DialogContentText>
-        Your custom order is cleared and the landing page goes back to showing the newest galleries first.
+        Your custom grid order is cleared and the gallery grid goes back to showing the newest galleries first. The Featured section is not changed.
       </DialogContentText>
     </DialogContent>
     <DialogActions>
@@ -72,7 +74,10 @@ const ListSubtitle = ({ customized }) => (
 // (the Galleries grid, and the Featured section for featured ones).
 const LandingOrderPage = () => {
   const { org } = useAdminOrg();
-  const { loading, customized, draft, setDraft, hidden, dirty, error, setError, busy, actions } = useLandingOrder();
+  const {
+    loading, customized, draft, setDraft, featuredDraft, setFeaturedDraft, hidden, dirty, error, setError, busy, actions,
+  } = useLandingOrder();
+  const featuredIds = featuredDraft.map((g) => g.id);
   const [confirmReset, setConfirmReset] = useState(false);
   const siteUrl = org && absoluteUrl(org.primary_domain ? `https://${org.primary_domain}` : `/o/${org.slug}`);
 
@@ -80,22 +85,31 @@ const LandingOrderPage = () => {
 
   return (
     <Container maxWidth="xl" sx={{ py: { xs: 2.5, sm: 4 } }}>
-      <PageHeader title="Landing order" subtitle="Choose the order galleries appear in on your public landing page"
+      <PageHeader title="Landing order" subtitle="Choose what your landing page features, and the order galleries appear in"
         action={(
           <Button variant="outlined" startIcon={<RestartAlt />} onClick={() => setConfirmReset(true)}
             disabled={!customized || !!busy} loading={busy === 'reset'} sx={{ flexShrink: 0 }}>
-            <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>Reset to default</Box>
+            <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>Reset grid order</Box>
             <Box component="span" sx={{ display: { xs: 'inline', sm: 'none' } }}>Reset</Box>
           </Button>
         )} />
       {error && <Alert severity="error" sx={{ mb: 3 }} onClose={() => setError('')}>{error}</Alert>}
       <Box sx={{ display: 'grid', gap: 3, gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 1fr) 380px' }, alignItems: 'start' }}>
-        <Box sx={{ minWidth: 0 }}>
-          <SectionCard icon={<ViewQuilt />} title={`On your landing page${draft.length ? ` (${draft.length})` : ''}`}
+        <Box sx={{ minWidth: 0, display: 'grid', gap: 3 }}>
+          {!loading && draft.length > 0 && (
+            <FeaturedOrder galleries={featuredDraft} onChange={setFeaturedDraft} onRemove={actions.toggleFeatured} />
+          )}
+          <SectionCard icon={<ViewQuilt />} title={`Galleries grid${draft.length ? ` (${draft.length})` : ''}`}
             subtitle={<ListSubtitle customized={customized} />}>
             {loading && <LoadingState />}
             {!loading && draft.length === 0 && <EmptyState />}
-            {draft.length > 0 && <SortableGalleryList galleries={draft} onChange={setDraft} customized={customized} />}
+            {draft.length > 0 && (
+              <SortableGalleryList galleries={draft} onChange={setDraft} customized={customized} featuredIds={featuredIds}
+                renderExtra={(gallery) => (
+                  <FeatureToggle gallery={gallery} featured={featuredIds.includes(gallery.id)}
+                    full={featuredIds.length >= MAX_FEATURED} onToggle={actions.toggleFeatured} />
+                )} />
+            )}
           </SectionCard>
           <SaveBar open={dirty} busy={busy} onSave={actions.save} onDiscard={actions.discard} />
         </Box>

@@ -6,9 +6,6 @@ import {
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import OrderRow from './OrderRow';
 
-// Matches MAX_FEATURED in the public FeaturedSection.
-const MAX_FEATURED = 5;
-
 const lockVertical = ({ transform }) => ({ ...transform, x: 0 });
 
 // Screen reader messages that name the gallery and its position instead of raw ids.
@@ -23,13 +20,11 @@ const announcements = (galleries) => {
   };
 };
 
-const featuredSlots = (galleries) => {
-  const slots = {};
-  galleries.filter((g) => g.is_featured).slice(0, MAX_FEATURED).forEach((g, i) => { slots[g.id] = i + 1; });
-  return slots;
-};
+const featuredSlots = (featuredIds) => Object.fromEntries(featuredIds.map((id, i) => [id, i + 1]));
 
-const SortableGalleryList = ({ galleries, onChange, customized }) => {
+// featuredIds: the Featured section's order, for the "Featured #n" chips.
+// renderExtra(gallery): optional controls shown before each row's move buttons.
+const SortableGalleryList = ({ galleries, onChange, customized = false, featuredIds = [], renderExtra, label }) => {
   const sensors = useSensors(
     // Whole rows are draggable. A mouse drag starts after a few pixels, so the
     // row's buttons still click; on touch a short press starts it, so a swipe
@@ -38,7 +33,7 @@ const SortableGalleryList = ({ galleries, onChange, customized }) => {
     useSensor(TouchSensor, { activationConstraint: { delay: 180, tolerance: 8 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
-  const slots = useMemo(() => featuredSlots(galleries), [galleries]);
+  const slots = useMemo(() => featuredSlots(featuredIds), [featuredIds]);
   const ids = useMemo(() => galleries.map((g) => g.id), [galleries]);
   const move = (from, to) => onChange(arrayMove(galleries, from, to));
 
@@ -50,11 +45,12 @@ const SortableGalleryList = ({ galleries, onChange, customized }) => {
     <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[lockVertical]} onDragEnd={onDragEnd}
       accessibility={{ announcements: announcements(galleries) }}>
       <SortableContext items={ids} strategy={verticalListSortingStrategy}>
-        <Box component="ol" aria-label="Landing page gallery order" sx={{ display: 'grid', gap: 1, m: 0, p: 0, listStyle: 'none' }}>
+        <Box component="ol" aria-label={label || 'Landing page gallery order'} sx={{ display: 'grid', gap: 1, m: 0, p: 0, listStyle: 'none' }}>
           {galleries.map((gallery, index) => (
             <Box component="li" key={gallery.id}>
               <OrderRow gallery={gallery} index={index} total={galleries.length} onMove={move}
-                featuredSlot={slots[gallery.id]} unplaced={customized && gallery.landing_position === null} />
+                featuredSlot={slots[gallery.id]} unplaced={customized && gallery.landing_position === null}
+                extra={renderExtra?.(gallery)} />
             </Box>
           ))}
         </Box>

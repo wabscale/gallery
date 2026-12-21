@@ -62,9 +62,12 @@ const layoutFor = (count) => {
   return { columns: { xs: '1fr', sm: '1fr 1fr', md: '1.6fr 1fr 1fr' }, rows: 'auto' };
 };
 
+// The admin's Featured order first; featured galleries without a slot follow in list order.
+const byFeaturedPosition = (a, b) => (a.featured_position ?? Infinity) - (b.featured_position ?? Infinity);
+
 const FeaturedSection = ({ galleries }) => {
   const spec = useTheme().site;
-  const featured = galleries.filter((g) => g.is_featured).slice(0, MAX_FEATURED);
+  const featured = galleries.filter((g) => g.is_featured).sort(byFeaturedPosition).slice(0, MAX_FEATURED);
   if (!featured.length) return null;
   const layout = layoutFor(featured.length);
 

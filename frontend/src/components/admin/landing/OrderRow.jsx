@@ -52,9 +52,7 @@ const RowDetails = ({ gallery, featuredSlot, unplaced }) => (
         {gallery.category && <> &middot; {gallery.category}</>}
       </Typography>
       {featuredSlot && <RowChip icon={<Star />} label={`Featured #${featuredSlot}`} color="secondary"
-        tooltip="Also shown in the Featured section, in this same order" />}
-      {gallery.is_featured && !featuredSlot && <RowChip icon={<Star />} label="Featured (overflow)"
-        tooltip="The Featured section shows the first 5 featured galleries; move this one up to include it" />}
+        tooltip="Shown in the Featured section, in the order set above" />}
       {gallery.has_password && <RowChip icon={<Lock />} label="Password" tooltip="Listed, but visitors need the password to open it" />}
       {unplaced && <RowChip label="New" color="primary" tooltip="Added since you last saved: it sits after your ordered galleries until you save" />}
     </Box>
@@ -65,7 +63,7 @@ const RowDetails = ({ gallery, featuredSlot, unplaced }) => (
 // briefly first), use the keyboard (focus the handle, press space, use the
 // arrow keys; dnd-kit only starts keyboard drags from the handle), or use the
 // buttons on the right.
-const OrderRow = ({ gallery, index, total, onMove, featuredSlot, unplaced }) => {
+const OrderRow = ({ gallery, index, total, onMove, featuredSlot, unplaced, extra }) => {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: gallery.id });
   return (
     <Box ref={setNodeRef} {...listeners} style={{ transform: CSS.Translate.toString(transform), transition }}
@@ -91,6 +89,7 @@ const OrderRow = ({ gallery, index, total, onMove, featuredSlot, unplaced }) => 
       <PositionBadge position={index + 1} />
       <GalleryCover gallery={gallery} sx={{ width: { xs: 48, sm: 64 }, height: { xs: 60, sm: 80 }, flexShrink: 0 }} />
       <RowDetails gallery={gallery} featuredSlot={featuredSlot} unplaced={unplaced} />
+      {extra}
       <MoveButtons gallery={gallery} index={index} total={total} onMove={onMove} />
     </Box>
   );

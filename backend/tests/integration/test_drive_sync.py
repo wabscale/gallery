@@ -161,6 +161,23 @@ def test_renamed_folder_renames_its_gallery(app, client, owner, fake_drive):
         assert 'Lee Family Portraits' in _galleries()
 
 
+def test_gallery_renamed_in_app_keeps_its_name_and_still_syncs(app, client, owner, fake_drive):
+    _connect(client)
+    with app.app_context():
+        gallery = _galleries()['Lee Portraits']
+        gallery.name = 'The Lees, Spring 2026'
+        db.session.commit()
+        gallery_id = gallery.id
+    fake_drive.names['sub-b'] = 'Lee Family Portraits'
+    fake_drive.children['sub-b'].append(_photo('b2', 'B2.jpg'))
+    _sync(client)
+    with app.app_context():
+        gallery = db.session.get(Gallery, gallery_id)
+        assert gallery.name == 'The Lees, Spring 2026'  # the app's name wins over the Drive rename
+        assert gallery.image_count == 2  # new photos still land in the same gallery
+        assert 'Lee Family Portraits' not in _galleries()  # no duplicate gallery
+
+
 def test_watcher_only_queues_a_sync_when_something_changed(app, client, owner, fake_drive):
     _connect(client)
     with app.app_context():

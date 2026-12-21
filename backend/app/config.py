@@ -82,6 +82,8 @@ class Config:
     # of on the worker, which tests use.
     TASKS_EAGER = os.environ.get('TASKS_EAGER', '').lower() in ('1', 'true', 'yes')
     ZIP_PREBUILD_DELAY_SECONDS = int(os.environ.get('ZIP_PREBUILD_DELAY_SECONDS', 120))
+    # Rebuild cached copies this long after the last thumbnail/watermark setting change.
+    REGENERATE_DELAY_SECONDS = int(os.environ.get('REGENERATE_DELAY_SECONDS', 15))
 
     # Two-factor authentication
     TOTP_ISSUER = os.environ.get('TOTP_ISSUER', '')

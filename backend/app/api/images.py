@@ -10,14 +10,16 @@ from sqlalchemy import func
 from app.models import db, Gallery, Image, GalleryAccessLog
 from app.utils.decorators import admin_required, audit_log
 from app.utils.helpers import generate_unique_filename, allowed_file
-from app.services.image_processor import generate_thumbnail, generate_all_thumbnails, apply_watermark, THUMBNAIL_SIZES, display_size
+from app.services.image_processor import generate_thumbnail, apply_watermark, THUMBNAIL_SIZES, display_size
 from app.services.gallery_access import has_session_access
 from app.services.storage import check_storage_alert
 from app.services.tasks import enqueue
 from app.jobs.image_jobs import process_upload
 from app.jobs.zip_jobs import schedule_zip_prebuild
+from app.jobs.cleanup_jobs import discard
+from app.jobs.regenerate_jobs import schedule_regeneration
 from app.services.image_variants import (
-    watermark_kwargs, ensure_thumbnail, ensure_watermarked_thumbnail, ensure_watermarked_full, derived_paths,
+    ensure_thumbnail, ensure_watermarked_thumbnail, ensure_watermarked_full, derived_paths,
 )
 from app.services.tenancy import admin_org, org_gallery_or_404, can_manage_gallery
 
@@ -228,83 +230,27 @@ def delete_all_images(gallery_id):
     gallery = org_gallery_or_404(gallery_id)
     images = Image.query.filter_by(gallery_id=gallery_id).all()
 
-    gallery_dir = os.path.join(current_app.config['GALLERY_DATA_PATH'], str(gallery_id))
-    for subdir in ['originals', 'thumbnails', 'watermarked', 'watermarked_thumbnails']:
-        dir_path = os.path.join(gallery_dir, subdir)
-        if os.path.exists(dir_path):
-            for f in os.listdir(dir_path):
-                os.remove(os.path.join(dir_path, f))
-
     gallery.cover_image_id = None
     for image in images:
         db.session.delete(image)
 
     db.session.commit()
+    # The files go in the background; their folders are moved aside right away.
+    gallery_dir = os.path.join(current_app.config['GALLERY_DATA_PATH'], str(gallery_id))
+    discard([os.path.join(gallery_dir, sub) for sub in ('originals', 'thumbnails', 'watermarked', 'watermarked_thumbnails')],
+            f'Remove deleted photos from {gallery.name}', org_id=gallery.organization_id, gallery_id=gallery.id)
     _after_photos_changed(gallery)
     cache.clear()
 
     return jsonify({'message': f'Deleted {len(images)} images'}), 200
 
 
-@bp.route('/api/admin/galleries/<int:gallery_id>/regenerate-thumbnail/<int:image_id>', methods=['POST'])
-@admin_required
-def regenerate_thumbnail(gallery_id, image_id):
-    gallery = org_gallery_or_404(gallery_id)
-    image = Image.query.filter_by(id=image_id, gallery_id=gallery_id).first_or_404()
-
-    gallery_dir = os.path.join(current_app.config['GALLERY_DATA_PATH'], str(gallery_id))
-    thumbnails_dir = os.path.join(gallery_dir, 'thumbnails')
-
-    for size in list(THUMBNAIL_SIZES):
-        name, ext = os.path.splitext(image.filename)
-        thumb_path = os.path.join(thumbnails_dir, f"{name}_{size}{ext}")
-        if os.path.exists(thumb_path):
-            os.remove(thumb_path)
-
-    if not os.path.exists(image.file_path):
-        return jsonify({'error': 'Original file missing'}), 404
-
-    generate_all_thumbnails(image.file_path, thumbnails_dir, gallery.thumbnail_quality)
-    return jsonify({'message': 'ok'}), 200
-
-
-@bp.route('/api/admin/galleries/<int:gallery_id>/regenerate-watermark/<int:image_id>', methods=['POST'])
-@admin_required
-def regenerate_watermark(gallery_id, image_id):
-    gallery = org_gallery_or_404(gallery_id)
-    image = Image.query.filter_by(id=image_id, gallery_id=gallery_id).first_or_404()
-
-    if not os.path.exists(image.file_path):
-        return jsonify({'error': 'Original file missing'}), 404
-
-    gallery_dir = os.path.join(current_app.config['GALLERY_DATA_PATH'], str(gallery_id))
-
-    watermarked_dir = os.path.join(gallery_dir, 'watermarked')
-    os.makedirs(watermarked_dir, exist_ok=True)
-    watermarked_path = os.path.join(watermarked_dir, image.filename)
-    if os.path.exists(watermarked_path):
-        os.remove(watermarked_path)
-    apply_watermark(image.file_path, watermarked_path, **watermark_kwargs(gallery))
-
-    watermarked_thumbs_dir = os.path.join(gallery_dir, 'watermarked_thumbnails')
-    os.makedirs(watermarked_thumbs_dir, exist_ok=True)
-    thumbnails_dir = os.path.join(gallery_dir, 'thumbnails')
-    for size in list(THUMBNAIL_SIZES):
-        name, ext = os.path.splitext(image.filename)
-        wt_path = os.path.join(watermarked_thumbs_dir, f"{name}_{size}{ext}")
-        if os.path.exists(wt_path):
-            os.remove(wt_path)
-        thumb_path = os.path.join(thumbnails_dir, f"{name}_{size}{ext}")
-        if os.path.exists(thumb_path):
-            apply_watermark(
-                thumb_path, wt_path,
-                **watermark_kwargs(gallery, gallery.watermark_position_thumbnail, is_thumbnail=True)
-            )
-
-    return jsonify({'message': 'ok'}), 200
-
-
 ALLOWED_WATERMARK_EXTENSIONS = {'png', 'jpg', 'jpeg', 'svg'}
+
+
+def _rebuild_watermarks(gallery):
+    if gallery.watermark_enabled:
+        schedule_regeneration(gallery, 'watermarks', 'Watermark image changed')
 
 
 @bp.route('/api/admin/galleries/<int:gallery_id>/watermark-image', methods=['POST'])
@@ -336,6 +282,7 @@ def upload_watermark_image(gallery_id):
     gallery.watermark_image_path = file_path
     gallery.watermark_type = 'image'
     db.session.commit()
+    _rebuild_watermarks(gallery)
 
     return jsonify({'message': 'Watermark image uploaded', 'watermark_type': 'image'}), 200
 
@@ -351,6 +298,7 @@ def delete_watermark_image(gallery_id):
     gallery.watermark_image_path = None
     gallery.watermark_type = 'text'
     db.session.commit()
+    _rebuild_watermarks(gallery)
 
     return jsonify({'message': 'Watermark image removed', 'watermark_type': 'text'}), 200
 
@@ -434,20 +382,3 @@ def update_image_visibility(id):
     cache.clear()
 
     return jsonify({'message': 'Image visibility updated'}), 200
-
-
-@bp.route('/api/admin/images/<int:id>/order', methods=['PUT'])
-@admin_required
-@audit_log('reorder', 'image')
-def update_image_order(id):
-    image = _org_image_or_404(id)
-    data = request.get_json()
-
-    new_order = data.get('order')
-    if new_order is None:
-        return jsonify({'error': 'Order is required'}), 400
-
-    image.order = new_order
-    db.session.commit()
-
-    return jsonify({'message': 'Image order updated successfully'}), 200

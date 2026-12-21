@@ -338,7 +338,7 @@ class JobRun(db.Model):
         db.Index('idx_jobrun_status_created', 'status', 'created_at'),
     )
 
-    KINDS = ('email', 'image', 'zip', 'import', 'maintenance')
+    KINDS = ('email', 'image', 'zip', 'import', 'maintenance', 'regenerate', 'cleanup')
     ACTIVE = ('queued', 'scheduled', 'running', 'retrying')
 
     id = db.Column(db.Integer, primary_key=True)

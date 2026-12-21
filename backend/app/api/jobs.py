@@ -13,6 +13,16 @@ from app.utils.helpers import to_utc_iso
 bp = Blueprint('jobs', __name__, url_prefix='/api')
 
 MAX_LIMIT = 200
+# Kinds whose JobRun.meta is a live pipeline the gallery page draws.
+PIPELINE_KINDS = ('regenerate',)
+QUEUE_FOR_KIND = {'email': 'emails', 'image': 'images', 'import': 'imports', 'zip': 'zips',
+                  'maintenance': 'maintenance', 'regenerate': 'maintenance', 'cleanup': 'maintenance'}
+
+
+def _pipeline_meta(run):
+    if run.kind not in PIPELINE_KINDS or not run.meta:
+        return None
+    return {key: value for key, value in run.meta.items() if key != 'failed_ids'}
 
 
 def serialize_run(run, org_names=None):
@@ -23,6 +33,7 @@ def serialize_run(run, org_names=None):
         'organization_id': run.organization_id,
         'organization_name': (org_names or {}).get(run.organization_id),
         'to': (run.meta or {}).get('to'),
+        'meta': _pipeline_meta(run),
         'created_at': to_utc_iso(run.created_at), 'started_at': to_utc_iso(run.started_at),
         'finished_at': to_utc_iso(run.finished_at),
         'duration_ms': int((end - run.started_at).total_seconds() * 1000) if run.started_at and end else None,
@@ -79,7 +90,7 @@ def _retry(run):
 
 
 def _queue_for(run):
-    return {'email': 'emails', 'image': 'images', 'import': 'imports', 'zip': 'zips', 'maintenance': 'maintenance'}[run.kind]
+    return QUEUE_FOR_KIND[run.kind]
 
 
 # -- organization activity ---------------------------------------------------

@@ -31,6 +31,8 @@ def image_sort_order(sort_setting):
         'modified_desc': Image.file_modified_at.desc(),
         'upload_asc': Image.uploaded_at.asc(),
         'upload_desc': Image.uploaded_at.desc(),
+        # Arranged by hand on the admin Photos tab.
+        'custom': Image.order.asc(),
     }
     return sort_map.get(sort_setting, Image.order.asc())
 
@@ -39,7 +41,8 @@ def apply_image_sort(query, sort_setting):
     # The Gallery.images relationship declares order_by='Image.order', which
     # SQLAlchemy would otherwise keep as the primary sort and append ours as a
     # tiebreaker. Reset it first so the requested sort actually takes effect.
-    return query.order_by(None).order_by(image_sort_order(sort_setting))
+    # Image.id breaks ties (same name, same timestamp) so the order is stable.
+    return query.order_by(None).order_by(image_sort_order(sort_setting), Image.id)
 
 
 def serialize_credits(gallery, require_instagram=False):

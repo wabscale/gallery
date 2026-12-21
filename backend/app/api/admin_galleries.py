@@ -1,7 +1,6 @@
 """Gallery management for the admin's current organization."""
 import os
 import secrets
-import shutil
 from flask import Blueprint, request, jsonify
 from flask_login import current_user
 from sqlalchemy.orm import joinedload
@@ -15,6 +14,9 @@ from app.services import drive_sync, google_drive
 from app.services.audit_logger import log_action
 from app.services.tasks import enqueue
 from app.jobs.import_jobs import import_drive_folder
+from app.jobs.cleanup_jobs import discard
+from app.jobs.regenerate_jobs import MODES as REBUILD_MODES, cancel_pending, queue_regeneration, schedule_regeneration
+from app.api.jobs import serialize_run
 from app.services.org_settings import THEMES, clean_settings, resolve_settings
 from app.services.tenancy import admin_org, org_gallery_or_404
 from app.utils.decorators import admin_required, audit_log
@@ -32,6 +34,8 @@ PLAIN_FIELDS = (
     'is_featured', 'lock_cover', 'proofing_enabled',
 )
 WATERMARK_FIELDS = {f for f in PLAIN_FIELDS if f.startswith('watermark_')} | {'watermark_text'}
+# Settings baked into cached files: changing them schedules a rebuild.
+REBUILD_FIELDS = WATERMARK_FIELDS | {'thumbnail_quality'}
 
 
 def _summary(g, synced_ids=None):
@@ -82,6 +86,8 @@ def _detail(gallery):
             'height': img.height,
             'is_hidden': img.is_hidden,
             'order': img.order,
+            'uploaded_at': to_utc_iso(img.uploaded_at),
+            'modified_at': to_utc_iso(img.file_modified_at),
         } for img in images],
     }
 
@@ -172,13 +178,21 @@ def _apply_identity(gallery, data):
     return None
 
 
-def _clear_watermark_cache(gallery):
-    base = gallery_dir(gallery.id)
-    for subdir in ('watermarked', 'watermarked_thumbnails'):
-        wm_dir = os.path.join(base, subdir)
-        if os.path.exists(wm_dir):
-            for f in os.listdir(wm_dir):
-                os.remove(os.path.join(wm_dir, f))
+def _rebuild_settings(gallery):
+    return {field: getattr(gallery, field) for field in REBUILD_FIELDS}
+
+
+def _schedule_rebuild(gallery, before):
+    """Cached copies made with the old settings are rebuilt shortly after the last change."""
+    changed = {field for field, value in before.items() if getattr(gallery, field) != value}
+    watermarks = bool(changed & WATERMARK_FIELDS) and (gallery.watermark_enabled or before['watermark_enabled'])
+    thumbnails = 'thumbnail_quality' in changed
+    if not (watermarks or thumbnails):
+        return
+    what = 'all' if watermarks and thumbnails else ('watermarks' if watermarks else 'thumbnails')
+    reason = {'all': 'Thumbnail and watermark settings changed', 'watermarks': 'Watermark settings changed',
+              'thumbnails': 'Thumbnail quality changed'}[what]
+    schedule_regeneration(gallery, what, reason)
 
 
 @bp.route('/<int:id>', methods=['PUT'])
@@ -192,12 +206,10 @@ def update_gallery(id):
     if error:
         db.session.rollback()
         return error
+    before = _rebuild_settings(gallery)
     _apply_fields(gallery, data)
-
-    if WATERMARK_FIELDS & data.keys():
-        _clear_watermark_cache(gallery)
-
     db.session.commit()
+    _schedule_rebuild(gallery, before)
     cache.clear()
     return jsonify({'message': 'Gallery updated successfully'}), 200
 
@@ -209,11 +221,11 @@ def delete_gallery(id):
     gallery = org_gallery_or_404(id)
     # A gallery synced from the organization's Drive folder is not re-imported.
     was_synced = drive_sync.forget_gallery(gallery, current_user.id)
-    path = gallery_dir(gallery.id)
-    if os.path.exists(path):
-        shutil.rmtree(path)
+    gallery_id, org_id, name = gallery.id, gallery.organization_id, gallery.name
+    cancel_pending(gallery_id)
     db.session.delete(gallery)
     db.session.commit()
+    discard([gallery_dir(gallery_id)], f'Remove files of deleted gallery {name}', org_id=org_id)
     cache.clear()
     return jsonify({'message': 'Gallery deleted successfully', 'drive_ignored': was_synced}), 200
 
@@ -321,31 +333,19 @@ def import_into_gallery(id):
     return jsonify({'job_id': run.id, 'photo_count': len(files), 'folder': folder['name']}), 202
 
 
-@bp.route('/<int:id>/clear-cache', methods=['POST'])
+@bp.route('/<int:id>/regenerate', methods=['POST'])
 @admin_required
-def clear_gallery_cache(id):
+@audit_log('regenerate', 'gallery')
+def regenerate_cached_files(id):
+    """Queue a background rebuild of thumbnails and/or watermarked copies; returns the JobRun."""
     gallery = org_gallery_or_404(id)
-    cache_type = (request.get_json(silent=True) or {}).get('type', 'all')
-
-    dirs_to_clear = []
-    if cache_type in ('all', 'thumbnails'):
-        dirs_to_clear.append('thumbnails')
-    if cache_type in ('all', 'watermarks'):
-        dirs_to_clear.extend(['watermarked', 'watermarked_thumbnails'])
-
-    cleared = []
-    for subdir in dirs_to_clear:
-        d = os.path.join(gallery_dir(gallery.id), subdir)
-        if not os.path.exists(d):
-            continue
-        files = os.listdir(d)
-        for f in files:
-            os.remove(os.path.join(d, f))
-        if files:
-            cleared.append(f'{subdir} ({len(files)})')
-
-    cache.clear()
-    return jsonify({'message': f'Cleared: {", ".join(cleared) or "nothing to clear"}'}), 200
+    what = (request.get_json(silent=True) or {}).get('what')
+    if what not in REBUILD_MODES:
+        return jsonify({'error': f"Choose what to rebuild: {', '.join(REBUILD_MODES)}"}), 400
+    if not gallery.images.count():
+        return jsonify({'error': 'This gallery has no photos yet'}), 400
+    run = queue_regeneration(gallery, what)
+    return jsonify(serialize_run(run)), 202
 
 
 @bp.route('/<int:id>/access-logs', methods=['GET'])
@@ -390,9 +390,11 @@ def create_share_link(id):
     gallery.share_token = secrets.token_urlsafe(24)
     if data.get('enable_proofing'):
         gallery.proofing_enabled = True
+    before = _rebuild_settings(gallery)
     if data.get('enable_watermark'):
         gallery.watermark_enabled = True
     db.session.commit()
+    _schedule_rebuild(gallery, before)
     return jsonify({'share_url': share_url(gallery), 'proofing_enabled': gallery.proofing_enabled,
                     'watermark_enabled': gallery.watermark_enabled}), 200
 

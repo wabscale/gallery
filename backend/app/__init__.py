@@ -72,10 +72,11 @@ def _startup(app):
 def _register_blueprints(app):
     from app.api import (
         galleries, admin_galleries, images, admin, downloads, site, org_admin, platform, proofing, account, jobs,
-        platform_email, seo, admin_drive_sync, account_links, landing_order,
+        platform_email, seo, admin_drive_sync, account_links, landing_order, image_order,
     )
     for module in (galleries, admin_galleries, images, admin, downloads, site, org_admin, platform, proofing,
-                   account, jobs, platform_email, seo, admin_drive_sync, account_links, landing_order):
+                   account, jobs, platform_email, seo, admin_drive_sync, account_links, landing_order,
+                   image_order):
         app.register_blueprint(module.bp)
 
 

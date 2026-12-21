@@ -1,6 +1,5 @@
 """Super admin endpoints: organizations, cross-organization users and analytics."""
 import os
-import shutil
 from flask import Blueprint, request, jsonify, current_app
 from flask_login import current_user, logout_user
 from app import cache
@@ -16,6 +15,7 @@ from app.services.org_assets import AssetError, save_asset, remove_asset
 from app.services.org_settings import THEMES, clean_settings, normalize_domain, is_valid_domain
 from app.services.tenancy import asset_url, org_asset_dir, ASSET_KINDS
 from app.services.traefik_sync import sync_traefik_domains
+from app.jobs.cleanup_jobs import discard
 from app.utils.decorators import super_admin_required, audit_log
 from app.utils.helpers import resolve_timezone, slugify, to_utc_iso
 
@@ -195,6 +195,7 @@ def delete_organization(org_id):
     if (request.get_json(silent=True) or {}).get('confirm') != org.slug:
         return jsonify({'error': 'Type the organization slug to confirm deletion'}), 400
 
+    org_name = org.name
     gallery_root = current_app.config['GALLERY_DATA_PATH']
     gallery_dirs = [os.path.join(gallery_root, str(g.id)) for g in org.galleries.all()]
     for membership in org.memberships.all():
@@ -209,9 +210,7 @@ def delete_organization(org_id):
     db.session.delete(org)
     db.session.commit()
 
-    for path in gallery_dirs + [org_asset_dir(org_id)]:
-        if os.path.exists(path):
-            shutil.rmtree(path)
+    discard(gallery_dirs + [org_asset_dir(org_id)], f'Remove files of deleted organization {org_name}')
     sync_traefik_domains()
     cache.clear()
     return jsonify({'message': 'Organization deleted'}), 200

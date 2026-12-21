@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Box, ButtonBase, IconButton, Drawer, Typography, useTheme, useMediaQuery } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import { MenuRounded, CloseRounded } from '@mui/icons-material';
@@ -68,17 +68,26 @@ const NavLink = ({ item, spec, onClick }) => (
   </ButtonBase>
 );
 
+// Navigates only after the drawer has finished closing: while it is open the
+// page scroll is locked, and mobile Safari drops a scroll started then.
 const MobileMenu = ({ open, onClose, items, spec, site, onNavigate }) => {
   const socials = socialLinks(site.settings.social);
+  const pending = useRef(null);
+  const choose = (anchor) => { pending.current = anchor; onClose(); };
+  const afterClose = () => {
+    const anchor = pending.current;
+    pending.current = null;
+    if (anchor) onNavigate(anchor);
+  };
   return (
-    <Drawer anchor="right" open={open} onClose={onClose}
-      slotProps={{ paper: { sx: { width: 'min(86vw, 360px)', bgcolor: 'background.default', backgroundImage: 'none', p: 3, display: 'flex', flexDirection: 'column' } } }}>
+    <Drawer anchor="right" open={open} onClose={onClose} disableRestoreFocus
+      slotProps={{ transition: { onExited: afterClose }, paper: { sx: { width: 'min(86vw, 360px)', bgcolor: 'background.default', backgroundImage: 'none', p: 3, display: 'flex', flexDirection: 'column' } } }}>
       <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 4 }}>
         <IconButton onClick={onClose} aria-label="Close menu"><CloseRounded /></IconButton>
       </Box>
       <Box component="nav" aria-label="Site" sx={{ display: 'flex', flexDirection: 'column', gap: 1, flex: 1 }}>
         {items.map((item) => (
-          <ButtonBase key={item.id} onClick={() => { onClose(); onNavigate(item.anchor); }}
+          <ButtonBase key={item.id} onClick={() => choose(item.anchor)}
             sx={{ justifyContent: 'flex-start', py: 1.25, fontFamily: spec.headingFont, fontWeight: spec.headingWeight,
               textTransform: spec.headingTransform, letterSpacing: spec.headingTracking, fontSize: spec.style === 'cinema' ? '2.4rem' : '1.9rem', lineHeight: 1.1 }}>
             {item.label}

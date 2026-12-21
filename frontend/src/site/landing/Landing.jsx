@@ -11,6 +11,7 @@ import TestimonialsSection from './content/TestimonialsSection';
 import ContactSection from './content/ContactSection';
 import StickyContactBar from './StickyContactBar';
 import { usePageMeta } from '../meta/usePageMeta';
+import { useHashScroll } from './useHashScroll';
 
 const usePublicGalleries = () => {
   const [galleries, setGalleries] = useState([]);
@@ -58,6 +59,7 @@ const Landing = () => {
   const { site } = useSite();
   const data = usePublicGalleries();
   useTrackLanding();
+  useHashScroll(!data.loading);
   usePageMeta(site, { description: site.settings.banner.subheading || undefined });
   const banner = site.settings.banner;
 

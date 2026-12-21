@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { Box } from '@mui/material';
 import {
-  DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors,
+  DndContext, closestCenter, KeyboardSensor, MouseSensor, TouchSensor, useSensor, useSensors,
 } from '@dnd-kit/core';
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import OrderRow from './OrderRow';
@@ -31,7 +31,11 @@ const featuredSlots = (galleries) => {
 
 const SortableGalleryList = ({ galleries, onChange, customized }) => {
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    // Whole rows are draggable. A mouse drag starts after a few pixels, so the
+    // row's buttons still click; on touch a short press starts it, so a swipe
+    // still scrolls the page.
+    useSensor(MouseSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 180, tolerance: 8 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
   const slots = useMemo(() => featuredSlots(galleries), [galleries]);

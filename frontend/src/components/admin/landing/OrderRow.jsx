@@ -61,14 +61,18 @@ const RowDetails = ({ gallery, featuredSlot, unplaced }) => (
   </Box>
 );
 
-// A draggable landing-page gallery. Drag by the handle (mouse, touch, or
-// keyboard: focus the handle, press space, use the arrow keys) or use the
+// A draggable landing-page gallery. Drag anywhere on the row (touch: press
+// briefly first), use the keyboard (focus the handle, press space, use the
+// arrow keys; dnd-kit only starts keyboard drags from the handle), or use the
 // buttons on the right.
 const OrderRow = ({ gallery, index, total, onMove, featuredSlot, unplaced }) => {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: gallery.id });
   return (
-    <Box ref={setNodeRef} style={{ transform: CSS.Translate.toString(transform), transition }}
+    <Box ref={setNodeRef} {...listeners} style={{ transform: CSS.Translate.toString(transform), transition }}
       sx={{
+        cursor: isDragging ? 'grabbing' : 'grab', userSelect: 'none', WebkitUserSelect: 'none',
+        WebkitTouchCallout: 'none', '& img': { pointerEvents: 'none', WebkitUserDrag: 'none' },
+        '& button': { cursor: 'pointer' },
         display: 'flex', alignItems: 'center', gap: { xs: 1, sm: 1.5 }, p: { xs: 1, sm: 1.25 }, pr: { xs: 0.5, sm: 1 },
         borderRadius: 2, border: '1px solid', bgcolor: 'background.paper', position: 'relative',
         borderColor: (t) => (isDragging ? t.palette.primary.main : alpha(t.palette.primary.main, 0.15)),
@@ -76,10 +80,9 @@ const OrderRow = ({ gallery, index, total, onMove, featuredSlot, unplaced }) => 
         zIndex: isDragging ? 2 : 'auto', opacity: isDragging ? 0.96 : 1,
         transitionProperty: 'border-color, box-shadow',
       }}>
-      <Box ref={setActivatorNodeRef} {...attributes} {...listeners} aria-label={`Drag to reorder ${gallery.name}`}
+      <Box ref={setActivatorNodeRef} {...attributes} aria-label={`Drag to reorder ${gallery.name}`}
         sx={{
           display: 'flex', alignItems: 'center', alignSelf: 'stretch', px: 0.25, borderRadius: 1, color: 'text.secondary',
-          cursor: isDragging ? 'grabbing' : 'grab', touchAction: 'none',
           '@media (hover: hover)': { '&:hover': { color: 'primary.main' } },
           '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main' },
         }}>

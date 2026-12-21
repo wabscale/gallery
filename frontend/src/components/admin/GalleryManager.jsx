@@ -2,10 +2,10 @@ import { useState, useEffect, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { Container, Button, Alert, Snackbar } from '@mui/material';
 import { Add, PhotoLibrary, SearchOff } from '@mui/icons-material';
-import { galleriesAPI, sharingAPI, absoluteUrl } from '../../services/api';
+import { galleriesAPI } from '../../services/api';
 import { ListShell, SkeletonRows, EmptyState, PageHeader } from './common/DataList';
 import { serverTime } from './common/format';
-import { galleryPublicUrl, copyPendingText } from './galleries/links';
+import { galleryPublicUrl, copyClientLink, clientLinkError } from './galleries/links';
 import GalleryToolbar from './galleries/GalleryToolbar';
 import GalleryListView from './galleries/GalleryListView';
 import GalleryGridView from './galleries/GalleryGridView';
@@ -57,18 +57,10 @@ const useQuickActions = (setGalleries, setToast, setError) => {
   const onShare = async (gallery) => {
     const key = `share-${gallery.id}`;
     mark(key, true);
-    const link = gallery.share_url
-      ? Promise.resolve(gallery.share_url)
-      : sharingAPI.createLink(gallery.id).then((r) => {
-        patch(gallery.id, { share_url: r.data.share_url });
-        return r.data.share_url;
-      });
     try {
-      await copyPendingText(link.then(absoluteUrl));
-      setToast(gallery.share_url ? 'Client link copied' : 'Client link created and copied');
+      setToast(await copyClientLink(gallery, (url) => patch(gallery.id, { share_url: url })));
     } catch (err) {
-      setError(err.response ? (err.response.data?.error || 'Could not create a client link')
-        : 'Your browser blocked the clipboard. Click the link button again to copy the client link.');
+      setError(clientLinkError(err));
     } finally {
       mark(key, false);
     }

@@ -1,4 +1,4 @@
-import { absoluteUrl } from '../../../services/api';
+import { absoluteUrl, sharingAPI } from '../../../services/api';
 
 // Public URL of a gallery on its organization's site. The API sends
 // public_url (absolute when the organization has its own domain); the slug is
@@ -22,3 +22,21 @@ export const copyPendingText = async (textPromise) => {
   await navigator.clipboard.writeText(text);
   return text;
 };
+
+// Copies a gallery's client share link, creating the link first when the
+// gallery has none. onCreated receives the new relative URL so callers can
+// store it. Resolves to the toast to show; errors carry a readable message.
+export const copyClientLink = async (gallery, onCreated) => {
+  const link = gallery.share_url
+    ? Promise.resolve(gallery.share_url)
+    : sharingAPI.createLink(gallery.id).then((r) => {
+      onCreated(r.data.share_url);
+      return r.data.share_url;
+    });
+  await copyPendingText(link.then(absoluteUrl));
+  return gallery.share_url ? 'Client link copied' : 'Client link created and copied';
+};
+
+export const clientLinkError = (err) => (err.response
+  ? (err.response.data?.error || 'Could not create a client link')
+  : 'Your browser blocked the clipboard. Tap the link button again to copy the client link.');

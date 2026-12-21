@@ -1,11 +1,12 @@
 import { useNavigate } from 'react-router';
 import { Box, Typography, Button, IconButton, Tooltip, CircularProgress } from '@mui/material';
 import { alpha } from '@mui/material/styles';
-import { ArrowBack, ContentCopy, OpenInNew, CloudDone, CloudOff } from '@mui/icons-material';
+import { ArrowBack, ContentCopy, OpenInNew, CloudDone, CloudOff, DeleteOutline } from '@mui/icons-material';
 import { ListShell } from '../common/DataList';
 import { formatDate } from '../common/format';
 import { galleryPublicUrl } from '../galleries/links';
-import { GalleryCover, VisibilityChip, FeatureBadges, coverUrl } from '../galleries/GalleryBadges';
+import { GalleryCover, VisibilityToggle, FeatureBadges, coverUrl } from '../galleries/GalleryBadges';
+import { ShareButton } from '../galleries/GalleryActions';
 
 const SAVE_STATES = {
   saved: { label: 'All changes saved', short: 'Saved', color: 'success', icon: <CloudDone /> },
@@ -80,20 +81,33 @@ const photoMeta = (gallery) => {
   ].filter(Boolean).join(' · ');
 };
 
-const HeaderActions = ({ gallery, onCopyLink }) => (
+const iconSx = { border: '1px solid', borderColor: 'divider', borderRadius: 1, width: 40, height: 40 };
+
+// Same quick actions as a row in the gallery list.
+const HeaderActions = ({ gallery, actions }) => (
   <Box sx={{ display: 'flex', gap: 1, flexShrink: 0 }}>
-    <Tooltip title="Copy gallery link">
-      <IconButton onClick={onCopyLink} aria-label="Copy gallery link" sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1, width: 40, height: 40 }}>
+    <ShareButton gallery={gallery} sharing={actions.sharing} onShare={actions.onShare} size="medium" sx={iconSx} />
+    <Tooltip title="Copy public link">
+      <IconButton onClick={actions.onCopyLink} aria-label="Copy public link" sx={iconSx}>
         <ContentCopy fontSize="small" />
       </IconButton>
     </Tooltip>
-    <Button variant="contained" startIcon={<OpenInNew />} href={galleryPublicUrl(gallery)} target="_blank" rel="noopener noreferrer" sx={{ height: 40 }}>
-      View
+    <Tooltip title="Delete gallery">
+      <IconButton onClick={actions.onDelete} aria-label="Delete gallery"
+        sx={{ ...iconSx, '@media (hover: hover)': { '&:hover': { color: 'error.main', borderColor: 'error.main' } } }}>
+        <DeleteOutline fontSize="small" />
+      </IconButton>
+    </Tooltip>
+    {/* Icon only on phones so the action row fits beside the save status */}
+    <Button variant="contained" startIcon={<OpenInNew />} href={galleryPublicUrl(gallery)} target="_blank" rel="noopener noreferrer"
+      aria-label="View public page"
+      sx={{ height: 40, minWidth: { xs: 40, sm: 64 }, px: { xs: 1, sm: 2 }, '& .MuiButton-startIcon': { ml: { xs: 0, sm: -0.5 }, mr: { xs: 0, sm: 1 } } }}>
+      <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>View</Box>
     </Button>
   </Box>
 );
 
-const DetailsHeader = ({ gallery, saveState, onCopyLink }) => {
+const DetailsHeader = ({ gallery, saveState, actions }) => {
   const navigate = useNavigate();
   return (
     <Box sx={{ mb: { xs: 2, sm: 2.5 } }}>
@@ -113,13 +127,13 @@ const DetailsHeader = ({ gallery, saveState, onCopyLink }) => {
               <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>{' · '}{photoMeta(gallery)}</Box>
             </Typography>
             <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 0.75, mt: 1.25 }}>
-              <VisibilityChip isPublic={gallery.is_public} />
+              <VisibilityToggle isPublic={gallery.is_public} onToggle={actions.onToggleVisibility} />
               <FeatureBadges gallery={gallery} />
             </Box>
           </Box>
           <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1.5, flex: { xs: '1 1 100%', md: '0 0 auto' } }}>
             <SaveStatus state={saveState} />
-            <HeaderActions gallery={gallery} onCopyLink={onCopyLink} />
+            <HeaderActions gallery={gallery} actions={actions} />
           </Box>
         </Box>
       </ListShell>

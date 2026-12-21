@@ -1,4 +1,4 @@
-import { useCallback, lazy, Suspense } from 'react';
+import { useCallback, useState, lazy, Suspense } from 'react';
 import { useParams, useSearchParams, useNavigate } from 'react-router';
 import { Container, Alert, Snackbar, Tabs, Tab, Box, Skeleton, Button } from '@mui/material';
 import { alpha } from '@mui/material/styles';
@@ -7,6 +7,7 @@ import { ListShell, EmptyState } from './common/DataList';
 import { useGalleryEditor } from './details/useGalleryEditor';
 import { useRefreshJobsAfterSave } from './details/rebuild/galleryJobs';
 import DetailsHeader from './details/DetailsHeader';
+import { DeleteGalleryDialog } from './galleries/GalleryDialogs';
 import PhotosPanel from './details/PhotosPanel';
 import SettingsPanel from './details/SettingsPanel';
 import WatermarkPanel from './details/WatermarkPanel';
@@ -124,6 +125,29 @@ const NotFound = () => {
   );
 };
 
+// Wires the header's quick actions, including delete and its confirmation.
+const useHeaderActions = (editor) => {
+  const navigate = useNavigate();
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const headerActions = {
+    sharing: editor.sharing,
+    onShare: editor.shareLink,
+    onCopyLink: editor.copyLink,
+    onToggleVisibility: editor.toggleGalleryVisibility,
+    onDelete: () => setDeleteOpen(true),
+  };
+  const confirmDelete = async () => {
+    try {
+      await editor.deleteGallery();
+      navigate('/admin/galleries');
+    } catch (err) {
+      setDeleteOpen(false);
+      editor.setError(err.response?.data?.error || 'Failed to delete gallery');
+    }
+  };
+  return { headerActions, deleteOpen, setDeleteOpen, confirmDelete };
+};
+
 const GalleryDetails = () => {
   const { id } = useParams();
   const editor = useGalleryEditor(id);
@@ -155,6 +179,7 @@ const GalleryDetails = () => {
     setArranging(false);
     setToast('Photo order saved');
   }, [setGallery, setArranging, setToast]);
+  const { headerActions, deleteOpen, setDeleteOpen, confirmDelete } = useHeaderActions(editor);
 
   return (
     <Container maxWidth="xl" sx={{ py: { xs: 2.5, sm: 4 } }}>
@@ -163,7 +188,7 @@ const GalleryDetails = () => {
       {!loading && !gallery && <NotFound />}
       {!loading && gallery && (
         <>
-          <DetailsHeader gallery={gallery} saveState={editor.saveState} onCopyLink={editor.copyLink} />
+          <DetailsHeader gallery={gallery} saveState={editor.saveState} actions={headerActions} />
           <EditorTabs tab={tab} onTab={setTab} gallery={gallery} submittedCount={proofing.submittedCount} />
           {/* Panels stay mounted so uploads and pending debounced edits survive tab switches */}
           <TabPanel active={tab === 'photos' && !arranging}>
@@ -203,6 +228,7 @@ const GalleryDetails = () => {
           </TabPanel>
         </>
       )}
+      <DeleteGalleryDialog gallery={deleteOpen ? gallery : null} onClose={() => setDeleteOpen(false)} onConfirm={confirmDelete} />
       <Snackbar
         open={!!toast}
         autoHideDuration={2000}

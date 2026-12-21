@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { galleriesAPI, imagesAPI } from '../../../services/api';
-import { galleryPublicUrl } from '../galleries/links';
+import { galleryPublicUrl, copyClientLink, clientLinkError } from '../galleries/links';
 
 const SAVE_DELAY = 800;
 
@@ -142,6 +142,32 @@ const useImageActions = (id, gallery, setGallery, { setError, setToast }) => {
   return { setCover, toggleVisibility, deleteImage, deleteAllImages };
 };
 
+// The quick actions the gallery list offers, for the editor header.
+const useQuickActions = (data, { setError, setToast }) => {
+  const { gallery, setGallery, handleChange } = data;
+  const [sharing, setSharing] = useState(false);
+
+  const shareLink = async () => {
+    setSharing(true);
+    try {
+      setToast(await copyClientLink(gallery, (url) => setGallery((prev) => ({ ...prev, share_url: url }))));
+    } catch (err) {
+      setError(clientLinkError(err));
+    } finally {
+      setSharing(false);
+    }
+  };
+
+  const toggleGalleryVisibility = () => {
+    handleChange('is_public', !gallery.is_public);
+    setToast(`Gallery is now ${gallery.is_public ? 'private' : 'public'}`);
+  };
+
+  const deleteGallery = () => galleriesAPI.delete(gallery.id);
+
+  return { sharing, shareLink, toggleGalleryVisibility, deleteGallery };
+};
+
 export const useGalleryEditor = (id) => {
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
@@ -154,5 +180,7 @@ export const useGalleryEditor = (id) => {
     setToast('Link copied');
   }, [data.gallery]);
 
-  return { ...data, ...imageActions, setAllVisibility, copyLink, error, setError, toast, setToast };
+  const quick = useQuickActions(data, { setError, setToast });
+
+  return { ...data, ...imageActions, ...quick, setAllVisibility, copyLink, error, setError, toast, setToast };
 };

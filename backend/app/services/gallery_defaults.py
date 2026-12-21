@@ -4,10 +4,10 @@ Stored on Organization.drive_gallery_defaults (JSON; a default password is kept
 only as its bcrypt hash). `clean_defaults` keeps
 only known keys with valid values; `apply_defaults` sets them on a new gallery.
 """
-import secrets
 
 from app import bcrypt
 from app.services.org_settings import THEMES
+from app.services.gallery_access import new_share_token
 
 ASPECT_RATIOS = ('1x1', '4x5', '5x4', '9x16', '16x9')
 HOVER_ANIMATIONS = ('crossfade', 'flip', 'glitch')
@@ -93,4 +93,4 @@ def apply_defaults(gallery, stored):
     gallery.category = d['category'] or None
     gallery.password_hash = d['password_hash']
     if d['create_share_link']:
-        gallery.share_token = secrets.token_urlsafe(24)
+        gallery.share_token = new_share_token()

@@ -1,4 +1,4 @@
-from app.models import db, Image, Organization
+from app.models import db, Gallery, Image, Organization
 from tests.conftest import make_admin, make_gallery, login
 
 
@@ -27,6 +27,27 @@ def test_share_link_unlocks_private_gallery(app, client):
     assert client.get('/api/galleries/wedding?key=wrong').status_code == 401
     opened = client.get(f'/api/galleries/wedding?key={key}')
     assert opened.status_code == 200 and opened.json['proofing']['enabled']
+
+
+def test_share_key_is_short_and_forgiving_to_type(app, client):
+    gallery_id, _ = _setup(app)
+    admin = app.test_client()
+    login(admin, 'owner')
+    key = admin.post(f'/api/admin/galleries/{gallery_id}/share-link').json['share_url'].split('key=')[1]
+    assert len(key) == 8 and key == key.lower() and not set(key) & set('0o1li')
+
+    typed = f'{key[:4].upper()}-{key[4:]} '
+    assert client.get('/api/galleries/wedding', query_string={'key': typed}).status_code == 200
+
+
+def test_older_long_share_key_still_works(app, client):
+    gallery_id, _ = _setup(app)
+    with app.app_context():
+        gallery = db.session.get(Gallery, gallery_id)
+        gallery.share_token = 'Old-Long_Token-abcDEF123456789xyz'
+        db.session.commit()
+    assert client.get('/api/galleries/wedding?key=old-long_token-abcdef123456789xyz').status_code == 401
+    assert client.get('/api/galleries/wedding?key=Old-Long_Token-abcDEF123456789xyz').status_code == 200
 
 
 def test_client_picks_favorites_and_submits(app, client):

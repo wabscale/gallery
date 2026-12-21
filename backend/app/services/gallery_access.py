@@ -102,9 +102,29 @@ def grant_session_access(gallery):
     session.permanent = True
 
 
+# Client keys are short enough to read out and type: lowercase letters and
+# digits without look-alikes (0/o, 1/l/i). 31^8 is about 8.5e11 keys.
+SHARE_KEY_ALPHABET = '23456789abcdefghjkmnpqrstuvwxyz'
+SHARE_KEY_LENGTH = 8
+
+
+def new_share_token():
+    """A fresh client key, unique across galleries (share_token has a unique index)."""
+    while True:
+        token = ''.join(secrets.choice(SHARE_KEY_ALPHABET) for _ in range(SHARE_KEY_LENGTH))
+        if not Gallery.query.filter_by(share_token=token).first():
+            return token
+
+
+def _share_key_matches(key, token):
+    """Typed keys may pick up capitals, spaces or dashes; older long keys must match exactly."""
+    typed = re.sub(r'[\s-]', '', key).lower()
+    return any(secrets.compare_digest(candidate.encode(), token.encode()) for candidate in (key, typed))
+
+
 def redeem_share_key(gallery, key):
     """A valid client share key unlocks a private gallery for this browser."""
-    if key and gallery.share_token and secrets.compare_digest(key, gallery.share_token):
+    if key and gallery.share_token and _share_key_matches(key, gallery.share_token):
         grant_session_access(gallery)
         return True
     return False

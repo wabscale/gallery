@@ -1,12 +1,12 @@
 """Gallery management for the admin's current organization."""
 import os
-import secrets
 from flask import Blueprint, request, jsonify
 from flask_login import current_user
 from sqlalchemy.orm import joinedload
 from app import bcrypt, cache
 from app.models import db, Gallery, GalleryAccessLog, JobRun, Organization, PageView, ProofingSelection
 from app.services.gallery_access import (
+    new_share_token,
     apply_image_sort, serialize_credits, set_credits, gallery_dir, share_url, public_url,
     default_credits, free_slug, slug_taken,
 )
@@ -387,7 +387,7 @@ def create_share_link(id):
     """Generate (or rotate) the private client link, optionally turning on proofing."""
     gallery = org_gallery_or_404(id)
     data = request.get_json(silent=True) or {}
-    gallery.share_token = secrets.token_urlsafe(24)
+    gallery.share_token = new_share_token()
     if data.get('enable_proofing'):
         gallery.proofing_enabled = True
     before = _rebuild_settings(gallery)
